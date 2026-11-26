@@ -1,0 +1,290 @@
+[
+ {
+  "group": "Baseline",
+  "check": "public version differs from the baseline only by the settings object (x1.00)",
+  "pass": true,
+  "detail": "4 changed lines"
+ },
+ {
+  "group": "Baseline",
+  "check": "30-tap playthrough scores points with no errors: /index.html",
+  "pass": true,
+  "detail": "score 6"
+ },
+ {
+  "group": "Baseline",
+  "check": "30-tap playthrough scores points with no errors: /dist/public/index.html",
+  "pass": true,
+  "detail": "score 11"
+ },
+ {
+  "group": "Isolation",
+  "check": "lab build is clearly marked private",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Persistence",
+  "check": "lab game uses its own save key",
+  "pass": true,
+  "detail": "smackingKraken.lab.v2"
+ },
+ {
+  "group": "Baseline",
+  "check": "lab build starts at 1.00 with the original ring size",
+  "pass": true,
+  "detail": "zone 27.857, 30u 27.857"
+ },
+ {
+  "group": "Persistence",
+  "check": "lab does not read the real save (starts at level 1, not 7)",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Input",
+  "check": "opening the lab pauses the game",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Baseline",
+  "check": "multiplier 1.00: ring is exactly 1.00 x original and the hit edge sits where the formula says, for 6 target types",
+  "pass": true,
+  "detail": "ring half-width 27.86 px"
+ },
+ {
+  "group": "Forgiveness",
+  "check": "multiplier 1.25: ring is exactly 1.25 x original and the hit edge sits where the formula says, for 6 target types",
+  "pass": true,
+  "detail": "ring half-width 34.82 px"
+ },
+ {
+  "group": "Forgiveness",
+  "check": "multiplier 1.50: ring is exactly 1.50 x original and the hit edge sits where the formula says, for 6 target types",
+  "pass": true,
+  "detail": "ring half-width 41.79 px"
+ },
+ {
+  "group": "Forgiveness",
+  "check": "ring grows in equal, predictable steps",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Progression",
+  "check": "frying-pan gear still widens the ring by 1.3 on top of the lab setting",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Visual consistency",
+  "check": "multiplier 1.00: ring outline is drawn at the hit zone edge (pixel check)",
+  "pass": true,
+  "detail": "edge at +/-27.9 px"
+ },
+ {
+  "group": "Visual consistency",
+  "check": "multiplier 1.50: ring outline is drawn at the hit zone edge (pixel check)",
+  "pass": true,
+  "detail": "edge at +/-41.8 px"
+ },
+ {
+  "group": "Input",
+  "check": "keys and taps inside the open lab cause no smack",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Input",
+  "check": "arrow key on the slider moves it one step",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Input",
+  "check": "Escape closes the lab, focus returns to the Lab button, game resumes",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Input",
+  "check": "Space on a lab bar button switches preset and does not smack",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Input",
+  "check": "touch on bar button A switches to baseline and does not smack",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Input",
+  "check": "Space on the sea still smacks (keyboard play intact)",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Input",
+  "check": "touch on the sea still smacks",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Forgiveness",
+  "check": "a change made mid-smack waits until the smack ends",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Progression",
+  "check": "rowboat is still worth 1 point",
+  "pass": true,
+  "detail": "+1"
+ },
+ {
+  "group": "Progression",
+  "check": "armored gunboat still dents on hit 1 and scores 4 on hit 2; pirate ship still worth 2",
+  "pass": true,
+  "detail": "dent +0, second hit +4, pirate +2"
+ },
+ {
+  "group": "Progression",
+  "check": "boxing-glove gear still adds 1 point",
+  "pass": true,
+  "detail": "+2"
+ },
+ {
+  "group": "Progression",
+  "check": "progress saves (score and crafting parts) under the lab key",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Friendly characters",
+  "check": "at 1.00 a tap on a hero waves, does not smack, scores nothing",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Friendly characters",
+  "check": "at 1.25 a tap on a hero waves, does not smack, scores nothing",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Presets",
+  "check": "export is plain settings only",
+  "pass": true,
+  "detail": "{\"schema\":1,\"game\":\"smacking-kraken\",\"name\":\"Feels fair\",\"values\":{\"hitZone\":1.4}}"
+ },
+ {
+  "group": "Reset",
+  "check": "Reset returns to 1.00, the baseline name and the original ring size",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Presets",
+  "check": "import reproduces the exported settings exactly",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Validation",
+  "check": "17 kinds of bad preset are refused with a message and change nothing",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Validation",
+  "check": "a setting outside 1.00 to 1.50 cannot be applied directly",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Validation",
+  "check": "corrupted saved lab settings fall back to the baseline on load",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Persistence",
+  "check": "the chosen lab setting survives a reload",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Persistence",
+  "check": "restarting the lab game clears only the lab save",
+  "pass": true,
+  "detail": "['skLab.v1', 'smackingKraken.v2']"
+ },
+ {
+  "group": "Persistence",
+  "check": "the real player save is byte-for-byte untouched after all lab activity",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Input",
+  "check": "Hide collapses the lab to one strip that still says private",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Input",
+  "check": "every lab control is at least 44 by 44 px in portrait and landscape",
+  "pass": true,
+  "detail": "21 controls measured"
+ },
+ {
+  "group": "Input",
+  "check": "every lab control has a readable label",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Isolation",
+  "check": "no lab text in the production file or the public version",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Isolation",
+  "check": "public version has no lab bar, panel or test handle when running",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Persistence",
+  "check": "public version still reads the real save",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Isolation",
+  "check": "no network requests other than the game's existing font links",
+  "pass": true,
+  "detail": "fonts.googleapis.com"
+ },
+ {
+  "group": "Baseline",
+  "check": "no page errors in any version during the whole run",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "group": "Rollback",
+  "check": "production index.html on this branch is the untouched export",
+  "pass": true,
+  "detail": "bd9b56f06ade"
+ },
+ {
+  "group": "Rollback",
+  "check": "the 'baseline' tag reproduces the export byte for byte",
+  "pass": true,
+  "detail": ""
+ }
+]

@@ -1,0 +1,43 @@
+/* KRAKEN LAB styles: private development build only */
+#stage{height:calc(100% - var(--labh,60px))}
+@media (max-width:639px){#stage{height:calc(100dvh - var(--labh,60px))}}
+#lab-bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--ink);color:var(--paper);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;font-family:var(--body)}
+#lab-tag{font-size:14px;font-weight:700;letter-spacing:.04em;text-align:center}
+#lab-tag b{color:var(--butter)}
+#lab-row{display:flex;gap:6px}
+#lab-row button{flex:1 1 0;min-width:0;min-height:48px;padding:4px 6px;font-size:15px;line-height:1.15;border-color:var(--paper)}
+#lab-bar button:focus-visible{outline:4px solid var(--butter);outline-offset:2px}
+#lab-show{width:100%;min-height:44px;font-size:15px;background:var(--ink);color:var(--paper);border-color:var(--paper)}
+#lab-panel{position:fixed;inset:0;z-index:30;background:rgba(42,34,56,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+#lab-panel .card{max-width:440px;width:100%;max-height:100%;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;border-width:4px}
+#lab-panel h2{font-family:var(--display);font-weight:400;font-size:28px;margin:0}
+#lab-panel h2:focus{outline:none}
+#lab-panel h3{font-size:16px;letter-spacing:.05em;margin:8px 0 0;text-transform:uppercase}
+#lab-panel p{margin:0;font-size:16px}
+#lab-warn{background:var(--butter);border:3px solid var(--ink);border-radius:12px;padding:8px 10px;font-weight:700}
+#lab-panel button{width:100%;text-align:left}
+#lab-ctl{display:flex;align-items:center;gap:8px}
+#lab-ctl button{width:56px;flex:0 0 56px;text-align:center;font-size:24px;padding:0}
+#lab-range{flex:1 1 auto;min-width:0;height:48px;margin:0;accent-color:var(--kraken)}
+#lab-val{font-family:var(--display);font-size:24px}
+#lab-quick{display:flex;gap:8px}
+#lab-quick button{flex:1 1 0;text-align:center}
+#lab-help summary{font-weight:700;min-height:48px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
+#lab-help p{margin:0 0 8px}
+#lab-panel label{font-weight:700;font-size:16px}
+#lab-name,#lab-json{font-family:var(--body);font-size:17px;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:12px;padding:10px;width:100%}
+#lab-name{min-height:50px}
+#lab-json{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;resize:vertical}
+#lab-range:focus-visible,#lab-name:focus-visible,#lab-json:focus-visible,#lab-help summary:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
+#lab-list{display:flex;flex-direction:column;gap:8px}
+.lab-item{display:flex;gap:8px}
+.lab-item button:first-child{flex:1 1 auto}
+#lab-panel .lab-item button:last-child{flex:0 0 96px;width:96px;text-align:center}
+#lab-msg{font-weight:700;min-height:1.4em}
+/* short, wide screens (a phone on its side): one slim row so the sea keeps its height */
+@media (max-height:480px) and (min-width:560px){
+  #lab-bar{flex-direction:row;align-items:center;gap:10px}
+  #lab-tag{flex:0 1 38%;text-align:left;font-size:13px}
+  #lab-row{flex:1 1 auto}
+  #lab-row button{min-height:44px}
+}
