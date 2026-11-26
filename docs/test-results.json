@@ -9,13 +9,13 @@
   "group": "Baseline",
   "check": "30-tap playthrough scores points with no errors: /index.html",
   "pass": true,
-  "detail": "score 6"
+  "detail": "score 11"
  },
  {
   "group": "Baseline",
   "check": "30-tap playthrough scores points with no errors: /dist/public/index.html",
   "pass": true,
-  "detail": "score 11"
+  "detail": "score 9"
  },
  {
   "group": "Isolation",
@@ -217,9 +217,15 @@
  },
  {
   "group": "Persistence",
-  "check": "restarting the lab game clears only the lab save",
+  "check": "restarting the lab game clears only the lab save, keeps the lab setting, and returns to the level 1 puzzle",
   "pass": true,
   "detail": "['skLab.v1', 'smackingKraken.v2']"
+ },
+ {
+  "group": "Persistence",
+  "check": "the game plays normally after a lab restart",
+  "pass": true,
+  "detail": ""
  },
  {
   "group": "Persistence",

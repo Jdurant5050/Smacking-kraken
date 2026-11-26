@@ -214,6 +214,7 @@
     setCurrent(r.name, r.values);
     say('Imported "' + r.name + '" at ' + fmt(r.values.hitZone) + '.');
   }
+  const FRESH = JSON.stringify(S);   /* the game's starting state, captured before any save is loaded */
   let freshArmed = 0;
   function freshStart() {
     if (!freshArmed) {
@@ -221,8 +222,17 @@
       freshArmed = setTimeout(() => { freshArmed = 0; bFresh.textContent = 'Restart the lab game from level 1'; }, 4000);
       return;
     }
+    clearTimeout(freshArmed); freshArmed = 0; bFresh.textContent = 'Restart the lab game from level 1';
     try { localStorage.removeItem(KEY); } catch (e) {}
-    location.reload();
+    /* reset in place (no page reload, which some private viewers block). Slow and Sound choices are kept. */
+    const f = JSON.parse(FRESH), keep = {slow: S.slow, sound: S.sound};
+    for (const k of Object.keys(f)) S[k] = f[k];
+    S.slow = keep.slow; S.sound = keep.sound;
+    targets = []; drops = []; pops = []; power = null; boss = null; mate = null; bubble = null; banner = null;
+    streak = 0; inkT = 0; inkBurst = 0; hits = 0; misses = 0; rocket = 0; spawnT = 0.6; heroT = 12; tent.on = false;
+    kx = cx; kvx = 0; scale = targetScale();
+    apply(); setZone(); setupLock(); hud();
+    closePanel();
   }
 
   /* ----- opening and closing. The game pauses while the lab is open, and lab keys never reach the game. ----- */

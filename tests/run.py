@@ -246,7 +246,14 @@ def main():
         lab.click("#lab-more"); lab.evaluate("document.querySelector('#lab-panel .card').scrollTop = 9999")
         lab.click("#lab-fresh"); lab.click("#lab-fresh"); lab.wait_for_timeout(500)
         keys = lab.evaluate("Object.keys(localStorage).sort()")
-        check("Persistence", "restarting the lab game clears only the lab save", probe(lab)["level"] == 1 and probe(lab)["score"] == 0 and lab.evaluate("localStorage.getItem('smackingKraken.lab.v2')") is None, str(keys))
+        pr = probe(lab)
+        check("Persistence", "restarting the lab game clears only the lab save, keeps the lab setting, and returns to the level 1 puzzle",
+              pr["level"] == 1 and pr["score"] == 0 and pr["phase"] == "locked" and pr["paused"] is False and lab.is_visible("#puz") and lab.is_hidden("#lab-panel")
+              and near(lab.evaluate("__skLab.applied()"), 1.25) and lab.evaluate("localStorage.getItem('smackingKraken.lab.v2')") is None, str(keys))
+        escape_cage(lab)
+        s0 = probe(lab)["score"]
+        lab.evaluate("(() => { __skLab.test.clear(); __skLab.test.calm(); const p = __skLab.probe(); __skLab.test.spawnAt('row', p.kx + p.off); __skLab.test.tap(); })()"); lab.wait_for_timeout(650)
+        check("Persistence", "the game plays normally after a lab restart", probe(lab)["score"] - s0 == 1)
         check("Persistence", "the real player save is byte-for-byte untouched after all lab activity", lab.evaluate("localStorage.getItem('smackingKraken.v2')") == SENTINEL)
         lab.click("#lab-hide"); lab.wait_for_timeout(150)
         check("Input", "Hide collapses the lab to one strip that still says private", lab.is_hidden("#lab-row") and "PRIVATE LAB BUILD" in lab.inner_text("#lab-show"))
