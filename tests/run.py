@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SHOTS = ROOT / "docs" / "screens"
 BASE_SHA = "bd9b56f06ade39a35eafbd576550dc663b6c6d84c5c3645a6fab1b861efa84b7"
-LAB_WORDS = ["@@LAB@@", "skLab", "__skLab", "KRAKEN LAB", "Kraken Lab", "PRIVATE LAB", "lab-bar", "lab-panel", "LAB_CSS", "smackingKraken.lab"]
+LAB_WORDS = ["@@LAB@@", "skLab", "__skLab", "KRAKEN LAB", "Kraken Lab", "PRIVATE LAB", "lab-bar", "lab-panel", "LAB_CSS", "smackingKraken.lab", "labHook"]
 SENTINEL = json.dumps({"level": 7, "score": 321, "cleaned": 9, "outfit": "plain", "slow": False, "sound": False, "waves": 1})
 results = []
 
@@ -160,7 +160,7 @@ def main():
         lab.evaluate("__skLab.test.tap()")
         mid = lab.evaluate("(() => { __skLab.set(1.5); const p = __skLab.probe(); return {tentOn: p.tentOn, applied: __skLab.applied(), wanted: __skLab.wanted(), zone: p.zone, u: p.u}; })()")
         lab.wait_for_timeout(700)
-        check("Forgiveness", "a change made mid-smack waits until the smack ends",
+        check("Forgiveness", "a change made before a smack lands waits, then applies",
               mid["tentOn"] and near(mid["applied"], 1.0) and near(mid["wanted"], 1.5) and near(mid["zone"], 30 * mid["u"]) and near(lab.evaluate("__skLab.applied()"), 1.5))
 
         # ---------- Progression and special enemies (at 1.25) ----------
@@ -203,7 +203,7 @@ def main():
         check("Presets", "export is plain settings only", json.loads(exported) == {"schema": 1, "game": "smacking-kraken", "name": "Feels fair", "values": {"hitZone": 1.4}}, exported)
         lab.click("#lab-reset")
         pr = probe(lab)
-        check("Reset", "Reset returns to 1.00, the baseline name and the original ring size", near(lab.evaluate("__skLab.applied()"), 1.0) and lab.evaluate("__skLab.name()") == "Original baseline" and near(pr["zone"], 30 * pr["u"]))
+        check("Reset", "Reset returns to 1.00, the baseline name and the original ring size", near(lab.evaluate("__skLab.applied()"), 1.0) and lab.evaluate("__skLab.name()") == "Original Baseline" and near(pr["zone"], 30 * pr["u"]))
         lab.fill("#lab-json", exported); lab.click("#lab-import")
         check("Presets", "import reproduces the exported settings exactly", lab.evaluate("__skLab.exportText()") == exported and near(lab.evaluate("__skLab.applied()"), 1.4))
         lab.evaluate("document.querySelector('#lab-panel .card').scrollTop = 0"); lab.wait_for_timeout(60)
@@ -236,15 +236,14 @@ def main():
         check("Validation", "a setting outside 1.00 to 1.50 cannot be applied directly", lab.evaluate("__skLab.set(1.6)") is False and lab.evaluate("__skLab.set(0.5)") is False and near(lab.evaluate("__skLab.applied()"), 1.4))
         lab.evaluate("localStorage.setItem('skLab.v1', '{\"v\":1,\"current\":{\"schema\":1,\"game\":\"smacking-kraken\",\"name\":\"evil\",\"values\":{\"hitZone\":99}},\"presets\":\"x\"}')")
         lab.reload(); lab.wait_for_timeout(300)
-        check("Validation", "corrupted saved lab settings fall back to the baseline on load", near(lab.evaluate("__skLab.applied()"), 1.0) and lab.evaluate("__skLab.name()") == "Original baseline")
+        check("Validation", "corrupted saved lab settings fall back to the baseline on load", near(lab.evaluate("__skLab.applied()"), 1.0) and lab.evaluate("__skLab.name()") == "Original Baseline")
 
         # ---------- Persistence ----------
         lab.evaluate("__skLab.set(1.25)"); lab.reload(); lab.wait_for_timeout(300)
-        check("Persistence", "the chosen lab setting survives a reload", near(lab.evaluate("__skLab.applied()"), 1.25) and lab.evaluate("__skLab.name()") == "Forgiving variant A")
+        check("Persistence", "the chosen lab setting survives a reload", near(lab.evaluate("__skLab.applied()"), 1.25) and lab.evaluate("__skLab.name()") == "Forgiving Variant")
         escape_cage(lab); lab.wait_for_timeout(1500)
         lab.screenshot(path=str(SHOTS / "lab-bar-portrait.png"))
-        lab.click("#lab-more"); lab.evaluate("document.querySelector('#lab-panel .card').scrollTop = 9999")
-        lab.click("#lab-fresh"); lab.click("#lab-fresh"); lab.wait_for_timeout(500)
+        lab.click("#lab-more"); lab.click("#lab-test-c"); lab.wait_for_timeout(500)
         keys = lab.evaluate("Object.keys(localStorage).sort()")
         pr = probe(lab)
         check("Persistence", "restarting the lab game clears only the lab save, keeps the lab setting, and returns to the level 1 puzzle",
@@ -272,6 +271,196 @@ def main():
         check("Input", "every lab control has a readable label", unlabeled == 0)
         lab.close()
 
+        # =====================================================================
+        # Corrective Action 001 checks (CA-003, CA-004, CA-005)
+        # =====================================================================
+        def fresh_lab(w=390, h=760):
+            pg = page_for("/dist/lab/index.html")
+            pg.evaluate("localStorage.removeItem('skLab.v1'); localStorage.removeItem('smackingKraken.lab.v2')")
+            pg.set_viewport_size({"width": w, "height": h})
+            pg.reload(); pg.wait_for_timeout(350)
+            return pg
+        HEROES = ("nessie", "bigfoot", "yeti", "mothman")
+        normal = lambda log: [(e["type"], e["dir"], e["speed"]) for e in log if e["level"] == 5 and e["type"] not in HEROES + ("boss", "sailor", "trash")]
+        allof = lambda log: [(e["type"], e["dir"], e["speed"]) for e in log if e["level"] == 5]
+
+        # ---------- CA-004: repeatable A/B ----------
+        t2 = fresh_lab()
+        t2.click("#lab-more"); t2.click("#lab-start")            # start level: 5 (busy sea)
+        def run(which, taps, secs=13):
+            if t2.is_hidden("#lab-panel"): t2.click("#lab-more")
+            t2.click("#lab-test-" + which); t2.wait_for_timeout(80)
+            start = probe(t2)
+            start["applied"] = t2.evaluate("__skLab.applied()"); start["name"] = t2.evaluate("__skLab.activeName()")
+            t2.touchscreen.tap(195, 420)                         # release the Kraken
+            t = 0
+            while t < secs * 1000:
+                if taps: t2.touchscreen.tap(195, 420)
+                t2.wait_for_timeout(300); t += 300
+            return start, t2.evaluate("__skLab.spawnLog()")
+        sA, logA = run("a", False)
+        sB, logB = run("b", True)
+        keys = ("level", "score", "gear", "outfit", "slow", "sound", "hits", "misses", "phase", "released")
+        check("Repeatable A/B", "Start test as A applies A (1.00) and Start test as B applies B (1.25)", near(sA["applied"], 1.0) and sA["name"] == "Original Baseline" and near(sB["applied"], 1.25) and sB["name"] == "Forgiving Variant")
+        check("Repeatable A/B", "A and B start from the same conditions (level, score, gear, outfit, slow, sound, counters)", all(sA[k] == sB[k] for k in keys) and sA["level"] == 5 and sA["gear"] == "none", str({k: sA[k] for k in keys}))
+        nA, nB = normal(logA), normal(logB); k = min(len(nA), len(nB))
+        check("Repeatable A/B", "A (no taps) and B (constant tapping) get the same targets in the same order, direction and speed", k >= 4 and nA[:k] == nB[:k], "%d targets compared: %s" % (k, " ".join(t[0] for t in nA[:k])))
+        sA2, logA2 = run("a", False)
+        k2 = min(len(logA), len(logA2))
+        check("Repeatable A/B", "restarting the same test replays the identical course, garbage piles included", k2 >= 4 and allof(logA)[:k2] == allof(logA2)[:k2], "%d spawns compared" % k2)
+        t2.click("#lab-more"); t2.click("#lab-course")
+        check("Repeatable A/B", "the course button moves to course 2", t2.evaluate("__skLab.course()") == 2 and "Course 2 of 5" in t2.inner_text("#lab-course"))
+        sC, logC = run("a", False)
+        nC = normal(logC); k3 = min(len(nA), len(nC))
+        check("Repeatable A/B", "course 2 is a different course from course 1", k3 >= 4 and nA[:k3] != nC[:k3])
+        t2.click("#lab-more"); t2.click("#lab-same")
+        check("Repeatable A/B", "the repeat switch can be turned off (normal random targets)", t2.evaluate("__skLab.course()") == 0 and "OFF" in t2.inner_text("#lab-same") and t2.is_disabled("#lab-course"))
+        t2.click("#lab-same"); t2.click("#lab-start"); t2.click("#lab-test-a"); t2.wait_for_timeout(200)
+        pr = probe(t2)
+        check("Repeatable A/B", "level 1 start: fresh squid at the level 1 puzzle", pr["level"] == 1 and pr["score"] == 0 and pr["phase"] == "locked" and t2.is_visible("#puz") and t2.is_hidden("#lab-panel"))
+        t2.screenshot(path=str(SHOTS / "ca-test-run-start.png"))
+        t2.click("#lab-more"); t2.evaluate("document.querySelector('#lab-panel .card').scrollTop = document.getElementById('lab-reset').offsetTop - 20"); t2.wait_for_timeout(80)
+        t2.screenshot(path=str(SHOTS / "ca-fair-test-controls.png"))
+        check("Separate saves", "the real save is still untouched after test runs", t2.evaluate("localStorage.getItem('smackingKraken.v2')") == SENTINEL)
+        t2.close()
+
+        # ---------- CA-005: pending settings ----------
+        q = fresh_lab()
+        escape_cage(q)
+        st = lambda: q.evaluate("({applied: __skLab.applied(), wanted: __skLab.wanted(), pending: __skLab.pending(), tag: document.getElementById('lab-tag').textContent, p: __skLab.probe()})")
+        edge_mid = lambda z10, u: z10 + 80 * u * 0.3 + 5        # a rowboat here is outside the 1.00 zone and inside the 1.50 zone
+        q.evaluate("__skLab.test.clear(); __skLab.test.tap(); __skLab.set(1.5)")
+        a = st(); z10 = 30 * a["p"]["u"]
+        elig_before = q.evaluate("g => __skLab.test.eligible('row', g, 1)", edge_mid(z10, a["p"]["u"]))
+        check("Pending setting", "request during an un-landed smack: active stays 1.00, request 1.50 is shown as waiting", a["p"]["tentOn"] and not a["p"]["tentHit"] and near(a["applied"], 1.0) and near(a["wanted"], 1.5) and a["pending"] and "Active 1.00" in a["tag"] and "Waiting 1.50" in a["tag"], a["tag"])
+        check("Pending setting", "the smack in the air keeps its outcome (a boat outside the old zone still does not count)", elig_before is False and near(a["p"]["zone"], z10))
+        q.wait_for_timeout(450)
+        b = st()
+        check("Pending setting", "the waiting setting applies when the smack lands and the bar says so", near(b["applied"], 1.5) and not b["pending"] and "Waiting" not in b["tag"] and "1.50" in b["tag"] and q.evaluate("g => __skLab.test.eligible('row', g, 1)", edge_mid(z10, a["p"]["u"])) is True, b["tag"])
+        q.wait_for_timeout(500)
+        q.evaluate("__skLab.test.tap(); __skLab.set(1.0)")
+        c = st()
+        check("Pending setting", "shrinking mid-smack also waits (a boat inside the old zone still counts)", c["pending"] and near(c["applied"], 1.5) and q.evaluate("g => __skLab.test.eligible('row', g, 1)", edge_mid(z10, a["p"]["u"])) is True)
+        q.evaluate("__skLab.set(1.2); __skLab.set(1.3); __skLab.set(1.1)")
+        d = st()
+        q.wait_for_timeout(500)
+        e = st()
+        check("Pending setting", "several requests in a row: the most recent one wins", d["pending"] and near(d["wanted"], 1.1) and near(d["applied"], 1.5) and near(e["applied"], 1.1) and not e["pending"])
+
+        # wave: its outcome is decided at the tap, so a change applies at once
+        q.wait_for_timeout(500)
+        q.evaluate("(() => { __skLab.test.clear(); const p = __skLab.probe(); __skLab.test.spawnAt('yeti', p.kx + p.off); __skLab.test.tap(); __skLab.set(1.25); })()")
+        f = st()
+        hero = [t for t in f["p"]["targets"] if t["type"] == "yeti"]
+        check("Pending setting", "request during a wave applies at once (a wave is decided at the tap) and the wave still completes", f["p"]["tentOn"] and f["p"]["tentMode"] == "wave" and not f["pending"] and near(f["applied"], 1.25) and bool(hero) and hero[0]["waved"])
+        q.wait_for_timeout(1300)
+        q.evaluate("__skLab.test.clear()")
+
+        # opening the lab while a smack is in the air
+        q.evaluate("__skLab.set(1.0)"); q.wait_for_timeout(100)
+        q.evaluate("__skLab.test.tap(); document.getElementById('lab-more').click()")
+        g = st()
+        check("Pending setting", "opening the lab mid-smack pauses with the smack still in the air", g["p"]["paused"] and g["p"]["tentOn"] and not g["p"]["tentHit"] and q.is_visible("#lab-panel"))
+        q.click("#lab-qb")
+        h = st()
+        check("Pending setting", "lab panel separates Active now (A 1.00) from Waiting to apply (B 1.25) in plain words",
+              h["pending"] and "Active now: A · Original Baseline · 1.00" in q.inner_text("#lab-cur") and q.is_visible("#lab-wait") and "Waiting to apply: B · Forgiving Variant · 1.25" in q.inner_text("#lab-wait") and "applies the moment it lands" in q.inner_text("#lab-wait"), q.inner_text("#lab-wait"))
+        q.screenshot(path=str(SHOTS / "ca-pending-in-lab.png"))
+        q.wait_for_timeout(700)
+        i = st()
+        check("Pending setting", "while paused the request keeps waiting and is not lost", i["pending"] and near(i["wanted"], 1.25) and near(i["applied"], 1.0))
+        q.click("#lab-plus"); q.click("#lab-plus")
+        q.keyboard.press("Escape"); q.wait_for_timeout(30); q.evaluate("document.getElementById('lab-more').click()")
+        j = st()
+        check("Pending setting", "closing and reopening the lab keeps the latest request (1.35)", near(j["wanted"], 1.35) and "1.35" in q.inner_text("#lab-wait") if j["pending"] else near(j["applied"], 1.35))
+        q.click("#lab-close"); q.wait_for_timeout(500)
+        k_ = st()
+        check("Pending setting", "after closing, the smack lands and the latest request becomes active", near(k_["applied"], 1.35) and not k_["pending"] and not k_["p"]["paused"] and "Custom · 1.35" in k_["tag"], k_["tag"])
+
+        # restart with a pending setting
+        q.wait_for_timeout(500)
+        q.evaluate("__skLab.test.tap(); __skLab.set(1.5); document.getElementById('lab-more').click()")
+        check("Pending setting", "setup: a 1.50 request is waiting while the lab is open", st()["pending"])
+        q.click("#lab-test-c"); q.wait_for_timeout(150)
+        l_ = st()
+        check("Pending setting", "Restart with the setting I have now: the waiting 1.50 becomes active at once", near(l_["applied"], 1.5) and not l_["pending"] and l_["p"]["level"] == 1 and l_["p"]["phase"] == "locked")
+        escape_cage(q)
+        q.evaluate("__skLab.test.tap(); __skLab.set(1.4); document.getElementById('lab-more').click()")
+        q.click("#lab-test-b"); q.wait_for_timeout(150)
+        m_ = st()
+        check("Pending setting", "Start test as B with a different request waiting: B wins, nothing left pending", near(m_["applied"], 1.25) and near(m_["wanted"], 1.25) and not m_["pending"])
+        escape_cage(q)
+        q.evaluate("__skLab.test.tap(); __skLab.set(1.45)")
+        waiting = st()["pending"]
+        q.reload(); q.wait_for_timeout(350)
+        check("Pending setting", "reloading with a request waiting: the request is kept and active after reload", waiting and near(q.evaluate("__skLab.applied()"), 1.45) and not q.evaluate("__skLab.pending()"))
+        lab_js = (ROOT / "lab/lab.js").read_text()
+        check("Pending setting", "no background polling: the lab uses no repeating timers", "setInterval" not in lab_js and "requestAnimationFrame" not in lab_js)
+        q.close()
+
+        # ---------- CA-003: preset naming and compatibility ----------
+        n = fresh_lab()
+        n.click("#lab-more")
+        check("Preset naming", "A is 'A · Original Baseline 1.00×' and B is 'B · Forgiving Variant 1.25×' everywhere",
+              n.inner_text("#lab-a") == "A · 1.00×" and n.inner_text("#lab-b") == "B · 1.25×" and n.inner_text("#lab-qa") == "A · Original Baseline 1.00×" and n.inner_text("#lab-qb") == "B · Forgiving Variant 1.25×"
+              and n.inner_text("#lab-test-a") == "Start test as A · Original Baseline 1.00×" and n.inner_text("#lab-test-b") == "Start test as B · Forgiving Variant 1.25×" and "A · Original Baseline · 1.00×" in n.inner_text("#lab-tag"))
+        n.fill("#lab-json", '{"schema":1,"game":"smacking-kraken","name":"Forgiving variant A","values":{"hitZone":1.25}}'); n.click("#lab-import")
+        check("Preset naming", "a preset exported under the old name 'Forgiving variant A' imports as B · Forgiving Variant", n.evaluate("__skLab.name()") == "Forgiving Variant" and near(n.evaluate("__skLab.applied()"), 1.25) and "Imported" in n.inner_text("#lab-msg"))
+        n.fill("#lab-json", '{"schema":1,"game":"smacking-kraken","name":"Original baseline","values":{"hitZone":1}}'); n.click("#lab-import")
+        check("Preset naming", "old-name baseline preset imports as A · Original Baseline", n.evaluate("__skLab.name()") == "Original Baseline" and near(n.evaluate("__skLab.applied()"), 1.0))
+        n.fill("#lab-name", "original baseline"); n.click("#lab-save")
+        check("Preset naming", "a custom preset cannot take a built-in name", "built-in" in n.inner_text("#lab-msg"))
+        old_state = json.dumps({"v": 1, "current": {"schema": 1, "game": "smacking-kraken", "name": "Forgiving variant A", "values": {"hitZone": 1.25}},
+                                "presets": [{"schema": 1, "game": "smacking-kraken", "name": "Feels fair", "values": {"hitZone": 1.4}}], "collapsed": False})
+        n.evaluate("s => localStorage.setItem('skLab.v1', s)", old_state); n.reload(); n.wait_for_timeout(350)
+        n.click("#lab-more")
+        check("Preset naming", "lab settings saved by the previous build still load (renamed B, custom preset kept, course defaults on)",
+              n.evaluate("__skLab.name()") == "Forgiving Variant" and near(n.evaluate("__skLab.applied()"), 1.25) and "Feels fair" in n.inner_text("#lab-list") and n.evaluate("__skLab.course()") == 1)
+
+        # ---------- keyboard navigation and focus ----------
+        n.keyboard.press("Escape"); n.wait_for_timeout(40)
+        n.focus("#lab-more"); n.keyboard.press("Enter"); n.wait_for_timeout(40)
+        opened = n.is_visible("#lab-panel") and n.evaluate("document.activeElement.id") == "lab-h"
+        inside, seen_ids = True, set()
+        for _ in range(45):
+            n.keyboard.press("Tab")
+            inside = inside and n.evaluate("document.getElementById('lab-panel').contains(document.activeElement)")
+            seen_ids.add(n.evaluate("document.activeElement.id || document.activeElement.tagName"))
+        check("Keyboard", "Enter on the Lab button opens the lab with focus on its heading", opened)
+        check("Keyboard", "Tab cycles through every lab control and never leaves the open lab", inside and {"lab-range", "lab-qa", "lab-test-a", "lab-course", "lab-name", "lab-json", "lab-close"} <= seen_ids, "%d different controls reached" % len(seen_ids))
+        n.focus("#lab-minus") if not n.is_disabled("#lab-minus") else n.focus("#lab-range")
+        n.focus("#lab-close"); n.keyboard.press("Tab")
+        first_id = n.evaluate("document.activeElement.id")
+        n.keyboard.press("Shift+Tab")
+        check("Keyboard", "Tab from the last control wraps to the first, Shift+Tab wraps back", first_id in ("lab-minus", "lab-range") and n.evaluate("document.activeElement.id") == "lab-close", first_id)
+        n.focus("#lab-range"); n.keyboard.press("Home"); n.keyboard.press("ArrowRight"); n.keyboard.press("ArrowRight")
+        check("Keyboard", "the slider works from the keyboard (Home, then two steps = 1.10)", near(n.evaluate("__skLab.wanted()"), 1.10))
+        n.focus("#lab-test-a"); n.keyboard.press("Enter"); n.wait_for_timeout(150)
+        check("Keyboard", "Start test as A works from the keyboard and returns focus to the Lab button", n.is_hidden("#lab-panel") and n.evaluate("document.activeElement.id") == "lab-more" and near(n.evaluate("__skLab.applied()"), 1.0) and probe(n)["tentOn"] is False)
+        n.focus("#lab-hide"); n.keyboard.press("Enter")
+        f1 = n.evaluate("document.activeElement.id"); n.keyboard.press("Enter")
+        check("Keyboard", "Hide moves focus to the Show strip, Show moves it back to the Lab button", f1 == "lab-show" and n.evaluate("document.activeElement.id") == "lab-more")
+        n.close()
+
+        # ---------- landscape operation ----------
+        ls = fresh_lab(760, 390)
+        bar_h = ls.evaluate("document.getElementById('lab-bar').offsetHeight")
+        bb = ls.evaluate("(() => { const r = document.getElementById('lab-b').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+        ls.touchscreen.tap(bb[0], bb[1]); ls.wait_for_timeout(60)
+        ok1 = near(ls.evaluate("__skLab.applied()"), 1.25) and probe(ls)["tentOn"] is False
+        ls.click("#lab-more")
+        fits = ls.evaluate("(() => { const r = document.querySelector('#lab-panel .card').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })()")
+        ls.click("#lab-plus")
+        ls.screenshot(path=str(SHOTS / "ca-lab-landscape.png"))
+        ls.click("#lab-test-a"); ls.wait_for_timeout(200)
+        pr = probe(ls)
+        check("Landscape", "landscape (760x390): bar switch, lab panel, slider and Start test all work; panel fits the screen; bar is one slim row",
+              ok1 and fits and near(ls.evaluate("__skLab.applied()"), 1.0) and pr["level"] == 1 and ls.is_hidden("#lab-panel") and bar_h <= 64, "bar %d px tall" % bar_h)
+        escape_cage(ls)
+        ls.touchscreen.tap(380, 150); ls.wait_for_timeout(40)
+        check("Landscape", "landscape: the sea still smacks on touch", probe(ls)["tentOn"] is True)
+        ls.close()
+
         # ---------- Isolation ----------
         leaks = [w for w in LAB_WORDS if w in src_pub or w in src_base]
         check("Isolation", "no lab text in the production file or the public version", not leaks, ", ".join(leaks))
@@ -290,11 +479,40 @@ def main():
     check("Rollback", "production index.html on this branch is the untouched export", sha == BASE_SHA, sha[:12])
     check("Rollback", "the 'baseline' tag reproduces the export byte for byte", hashlib.sha256(tagged).hexdigest() == BASE_SHA)
 
-    passed = sum(1 for r in results if r[2])
-    print("\n%d of %d checks passed" % (passed, len(results)))
-    (ROOT / "docs" / "test-results.json").write_text(json.dumps([{"group": g, "check": n, "pass": ok, "detail": d} for g, n, ok, d in results], indent=1))
+    # ---------- CA-003: recovery documentation matches reality ----------
+    BASE_COMMIT = "87edf4748930f1bcbc818802b3ef70cf08ee4e33"
+    git = lambda *a: subprocess.run(["git", "-C", str(ROOT)] + list(a), capture_output=True, text=True, timeout=60)
+    by_commit = subprocess.run(["git", "-C", str(ROOT), "show", BASE_COMMIT + ":index.html"], capture_output=True).stdout
+    check("Recovery docs", "the documented commit-based rollback reproduces the original file", hashlib.sha256(by_commit).hexdigest() == BASE_SHA)
+    readme = (ROOT / "README.md").read_text(); status = (ROOT / "docs" / "STATUS.md").read_text()
+    check("Recovery docs", "README and STATUS give the full baseline commit id and the file hash", all(BASE_COMMIT in d and BASE_SHA in d for d in (readme, status)))
+    check("Recovery docs", "local main has not moved from the baseline commit", git("rev-parse", "main").stdout.strip() == BASE_COMMIT)
+    check("Recovery docs", "production index.html is identical on main and on this branch", git("diff", "--quiet", "main", "HEAD", "--", "index.html").returncode == 0)
+    try:
+        remote = git("ls-remote", "origin")
+        if remote.returncode != 0: raise RuntimeError(remote.stderr.strip()[:80])
+        refs = dict(reversed(l.split("\t")) for l in remote.stdout.strip().splitlines())
+        check("Recovery docs", "remote main has not moved from the baseline commit", refs.get("refs/heads/main") == BASE_COMMIT)
+        tag_remote = "refs/tags/baseline" in refs
+        says_missing = "TAG STATUS: NOT ON GITHUB" in status
+        check("Recovery docs", "what the docs say about the baseline tag matches GitHub right now", tag_remote != says_missing and (not tag_remote or refs["refs/tags/baseline"] == BASE_COMMIT), "tag on GitHub: %s" % tag_remote)
+    except Exception as ex:
+        results.append(("Recovery docs", "remote main and remote tag checks", None, "COULD NOT RUN: " + str(ex)))
+        print("SKIP Recovery docs: remote checks could not run [" + str(ex) + "]")
+
+    skipped = sum(1 for r in results if r[2] is None)
+    results[:] = [r if r[2] is not None else (r[0], r[1], None, r[3]) for r in results]
+    passed = sum(1 for r in results if r[2] is True)
+    failed_n = sum(1 for r in results if r[2] is False)
+    print("\n%d passed, %d failed, %d could not run, of %d checks" % (passed, failed_n, skipped, len(results)))
+    import datetime
+    head = git("rev-parse", "HEAD").stdout.strip()
+    (ROOT / "docs" / "test-results.json").write_text(json.dumps({"run_at_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), "tested_on_top_of_commit": head,
+        "lab_build_sha256": hashlib.sha256((ROOT / "dist/lab/index.html").read_bytes()).hexdigest(), "environment": "headless Chrome via Playwright, 390x760 touch viewport (760x390 for landscape checks). Not a real phone.",
+        "passed": passed, "failed": failed_n, "could_not_run": skipped,
+        "checks": [{"group": g, "check": n, "result": "pass" if ok is True else "fail" if ok is False else "could not run", "detail": d} for g, n, ok, d in results]}, indent=1))
     srv.shutdown()
-    sys.exit(0 if passed == len(results) else 1)
+    sys.exit(0 if failed_n == 0 else 1)
 
 if __name__ == "__main__":
     main()

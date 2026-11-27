@@ -41,3 +41,8 @@
   #lab-row{flex:1 1 auto}
   #lab-row button{min-height:44px}
 }
+#lab-wait{background:#fff;border:3px dashed var(--ink);border-radius:12px;padding:8px 10px;font-weight:700}
+#lab-tally{font-size:15px}
+/* the panel scrolls; its rows must keep their full height instead of squeezing wrapped text */
+#lab-panel .card > *{flex-shrink:0}
+#lab-panel button{line-height:1.2}
