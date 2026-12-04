@@ -69,6 +69,22 @@ button:disabled{opacity:.65;cursor:default}
 @keyframes drift{from{transform:translateY(10px)}to{transform:translateY(-14px)}}
 #craft .card{position:relative}
 #puz{top:50%;transform:translate(-50%,-50%)}
+#scene{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 32px));display:flex;flex-direction:column;gap:8px;padding:12px;z-index:3}
+#scene h2{font-family:var(--display);font-weight:400;font-size:20px;margin:0}
+#sc-who{margin:0;font-weight:700;font-size:14px;letter-spacing:.06em}
+#sc-line{margin:0;font-size:18px;line-height:1.3;min-height:4.4em}
+#sc-btns{display:flex;gap:8px}
+#sc-btns button{flex:1;min-height:52px}
+#sc-next{background:var(--butter)}
+#rooms{flex-wrap:wrap}
+#royal{position:absolute;right:10px;bottom:10px;max-width:min(72%,310px);background:var(--butter);border-style:dashed;font-size:15px;font-weight:700;line-height:1.25;pointer-events:none;z-index:2}
+#royal{white-space:pre-line}
+#puz{max-height:calc(100% - 12px);overflow:auto}
+#pz-pad{flex:1 1 100%;height:170px;border:3px dashed var(--ink);border-radius:12px;background:#E9F3E4;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:15px;touch-action:none;-webkit-user-select:none;user-select:none}
+#score{position:relative}
+#score.kinged::after{content:'KING APPROVED';position:absolute;right:6px;bottom:-9px;transform:rotate(-7deg);background:var(--butter);border:2px solid var(--ink);border-radius:6px;font-size:11px;font-weight:700;padding:1px 5px;letter-spacing:.04em}
+#pz-heat{flex:1 1 100%;font-weight:700;font-size:18px;text-align:center;padding:4px 0;font-variant-numeric:tabular-nums}
+#hud.open{z-index:4}
 #bench{display:flex;flex-direction:column;gap:12px}
 #craft #bn-title{font-family:var(--display);font-weight:400;font-size:22px;letter-spacing:0;margin:0}
 #bn-count{font-weight:700}
@@ -133,11 +149,20 @@ img,video{height:auto}
       <button id="b-outfit" type="button">Outfit</button>
       <button id="b-slow" type="button" aria-pressed="false">Slow: OFF</button>
       <button id="b-sound" type="button" aria-pressed="true">Sound: ON</button>
+      <button id="b-story" type="button" aria-pressed="true">Story: ON</button>
+      <button id="b-buzz" type="button" aria-pressed="true">Buzz: FULL</button>
     </div>
     <div class="card" id="sign">
       <b id="because">LEVEL 1: LOCKED IN</b>
       <div id="reason">Help the squid escape.</div>
     </div>
+  </div>
+  <div class="card" id="royal" role="status" hidden></div>
+  <div class="card" id="scene" hidden>
+    <h2 id="sc-title"></h2>
+    <p id="sc-who"></p>
+    <p id="sc-line" aria-live="polite"></p>
+    <div id="sc-btns"><button id="sc-next" type="button">Next</button><button id="sc-skip" type="button">Skip story</button></div>
   </div>
   <div class="card" id="puz" hidden>
     <h2 id="pz-title">Puzzle</h2>
@@ -148,14 +173,15 @@ img,video{height:auto}
   <div id="panel" role="dialog" aria-modal="true" aria-labelledby="pt" hidden>
     <div class="card">
       <h2 id="pt">Outfits</h2>
-      <p>Each outfit gives the Kraken a different attitude. New ones hide in the garbage.</p>
+      <p>Each outfit gives the Kraken a different attitude. New ones hide in the garbage. <small>Build 4.3, by royal appointment. The King insisted.</small></p>
       <div id="outs"></div>
+      <button id="o-reset" type="button">Start a new game</button>
       <button id="o-close" type="button">Close and keep smacking</button>
     </div>
   </div>
   <div id="craft" role="dialog" aria-modal="true" aria-labelledby="ct" hidden>
     <div class="card">
-      <div id="rooms"><button id="r-craft" type="button">Craft</button><button id="r-tank" type="button">Aquarium</button><button id="r-farm" type="button">Seafarm</button></div>
+      <div id="rooms"><button id="r-craft" type="button">Craft</button><button id="r-tank" type="button">Aquarium</button><button id="r-farm" type="button">Seafarm</button><button id="r-medal" type="button">Medals</button><button id="r-story" type="button">Story</button></div>
       <h2 id="ct">Secret craft station</h2>
       <p id="c-parts" aria-live="polite"></p>
       <div id="c-list"></div>
@@ -270,6 +296,13 @@ const TYPES = {
   trash:   {w: 90,  cross: 12,  pts: 1, mat: 'crunch'},
   boss:    {w: 210, cross: 13,  pts: 25, mat: 'squeak'},
   sailor:  {w: 60,  cross: 9,   pts: 3, mat: 'boing'},
+  car:     {w: 90,  cross: 5.5, pts: 2, mat: 'metal'},
+  bus:     {w: 150, cross: 7.5, pts: 3, mat: 'metal'},
+  icecream:{w: 110, cross: 6.5, pts: 4, mat: 'rubber'},
+  house:   {w: 130, cross: 10,  pts: 6, mat: 'wood'},
+  sub:     {w: 110, cross: 7,   pts: 6, mat: 'metal'},
+  jetski:  {w: 76,  cross: 5.2, pts: 5, mat: 'rubber'},
+  duckling:{w: 50,  cross: 8,   pts: 2, mat: 'rubber'},
   nessie:  {w: 150, cross: 11},
   bigfoot: {w: 120, cross: 11},
   yeti:    {w: 120, cross: 11},
@@ -284,7 +317,7 @@ const CAPES = [
   {name: 'Doctor Parking', body: '#4F6B35', cape: '#C9D2DA'},
   {name: 'The Human Coupon', body: '#F2C14E', cape: '#E4572E'}
 ];
-const BOSSES = ['Sir Quacks-a-Lot', 'King Quack the Damp', 'Party Quack', 'Admiral Quack'];
+const BOSSES = ['Sir Quacks-a-Lot', 'King Quack the Damp', 'Party Quack', 'Admiral Quack', 'Count Quackula', 'Professor Quackers', 'Dame Quack of the Deep', 'Quackzilla Junior'];
 const OUT = {
   plain:   {name: 'Plain Kraken', vibe: 'Deadpan and tired.', at: 0, wear: 'Back to normal. Sigh.'},
   bigfoot: {name: 'Bigfoot Fan', vibe: 'Loud superfan. Smacks with a big foot.', at: 4, hood: FUR, wear: 'I LOVE BIGFOOT. Do I look like him?'},
@@ -333,12 +366,13 @@ const SHIP = [
 
 /* ---------- state ---------- */
 const S = {level: 1, score: 0, cleaned: 0, outfit: 'plain', slow: false, sound: true, waves: 0,
-  parts: {wood: 0, metal: 0, rubber: 0, cloth: 0, goo: 0, junk: 0, quack: 0}, made: {}, gear: 'none', gifts: 0, ship: 0, station: false, flown: false, pets: {}, farm: {crop: '', grow: 0}};
-let rocket = 0, mate = null;
+  parts: {wood: 0, metal: 0, rubber: 0, cloth: 0, goo: 0, junk: 0, quack: 0}, made: {}, gear: 'none', gifts: 0, ship: 0, station: false, flown: false, pets: {}, farm: {crop: '', grow: 0},
+  st: {smacks: 0, doubles: 0, inks: 0, bosses: 0, swims: 0, perfect: 0, haul: 0, rides: 0, contests: 0, blind: 0, safes: 0, kings: 0}, medals: {}, story: true, sceneAt: 0, safeAt: 0, buzz: true, buzzLv: 2, ktro: 0, finale: false};
+let rocket = 0, mate = null, sw = null, ride = 0, rideDone = false, rl = 0, twist = 'none', hudBot = 0;
 const hasOutfit = id => OUT[id].craft ? !!S.made[OUT[id].craft] : S.cleaned >= OUT[id].at;
 const total = () => Object.keys(PARTS).reduce((a, k) => a + S.parts[k], 0);
 const need = () => S.gear === 'tuba' ? 4 : 5;
-function setZone() { zone = 30 * u * (S.gear === 'pan' ? 1.3 : 1); }
+function setZone() { zone = 30 * u * (S.gear === 'pan' ? 1.3 : 1) * (ride > 0 ? 1.5 : 1) * tuneZone(); }
 let W = 0, H = 0, u = 1, dpr = 1, surfY = 0, cx = 0, zone = 0, skyImg = null, seaImg = null;
 let targets = [], drops = [], pops = [], fishes = [], bubs = [], specks = [];
 let tent = {on: false, t: 0, mode: 'smack', hit: false, doomed: []};
@@ -353,7 +387,7 @@ const isShipLevel = () => S.level >= 4 && S.level % 4 === 0;
 let lock = {type: 'none', token: 0};
 let signKey = '';
 
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { award(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function load() { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) merge(d); } catch (e) {} }
 function merge(d) {
   if (!d || typeof d !== 'object') return;
@@ -376,6 +410,15 @@ function merge(d) {
   if (d.gear === 'none' || (typeof d.gear === 'string' && RECIPES.some(r => r.id === d.gear && r.kind === 'gear') && S.made[d.gear])) S.gear = d.gear;
   if (d.pets && typeof d.pets === 'object') for (const p of PETS) if (d.pets[p.id] === true) S.pets[p.id] = true;
   if (d.farm && typeof d.farm === 'object' && typeof d.farm.crop === 'string' && Object.prototype.hasOwnProperty.call(CROPS, d.farm.crop)) { const g = int(d.farm.grow, 0, FARM_NEED); S.farm = {crop: d.farm.crop, grow: g === null ? 0 : g}; }
+  if (typeof d.story === 'boolean') S.story = d.story;
+  if (typeof d.buzz === 'boolean') S.buzz = d.buzz;
+  { const bl = int(d.buzzLv, 0, 2); S.buzzLv = bl !== null ? bl : S.buzz ? 2 : 0; S.buzz = S.buzzLv > 0; }
+  { const kt = int(d.ktro, 0, 9999); if (kt !== null) S.ktro = kt; }
+  if (d.finale === true) S.finale = true;
+  { const sf = int(d.safeAt, 0, 9999); if (sf !== null) S.safeAt = sf; }
+  { const sa = int(d.sceneAt, 0, 9999); if (sa !== null) S.sceneAt = sa; }
+  if (d.st && typeof d.st === 'object') for (const k of Object.keys(S.st)) { const v = int(d.st[k], 0, 1e9); if (v !== null) S.st[k] = v; }
+  if (d.medals && typeof d.medals === 'object') for (const m of MEDALS) if (d.medals[m.id] === true) S.medals[m.id] = true;
   if (!hasOutfit(S.outfit)) S.outfit = 'plain';
 }
 
@@ -391,8 +434,9 @@ const goal = () => 14 + 4 * Math.min(S.level, 6);
 const targetScale = () => 0.4 + 0.9 * (1 - Math.exp(-S.score / 260));
 const clean = () => clamp(S.cleaned / 20, 0, 1);
 const wave = x => {
-  const t = reduced ? 0 : time;
-  return surfY + Math.sin(x * 0.012 + t * 0.9) * 9 * u + Math.sin(x * 0.03 - t * 1.3) * 4 * u + Math.sin(x * 0.07 + t * 2) * 1.5 * u;
+  if (isLandLevel()) return surfY;
+  const t = reduced ? 0 : time, a = twist === 'storm' ? 1.9 : 1;
+  return surfY + (Math.sin(x * 0.012 + t * 0.9) * 9 * u + Math.sin(x * 0.03 - t * 1.3) * 4 * u + Math.sin(x * 0.07 + t * 2) * 1.5 * u) * a;
 };
 function rr(x, y, w, h, r) {
   ctx.beginPath();
@@ -454,7 +498,13 @@ function noise(vol, freq, dur) {
   } catch (e) {}
 }
 const splash = vol => noise(vol, 900, 0.3);
-function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+/* Buzz dial: 0 off, 1 light (short, and only the important buzzes), 2 full. Contests pass must=true so their clues always come through. */
+function buzz(p, must) {
+  const lv = S.buzzLv;
+  if (!lv) return;
+  if (lv === 1 && !must) { if (!Array.isArray(p) && p < 20) return; p = Array.isArray(p) ? p.map((v, i) => i % 2 ? v : Math.max(8, Math.round(v * 0.5))) : Math.round(p * 0.5); }
+  try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {}
+}
 function fx(mat) {
   switch (mat) {
     case 'wood':   tone([260, 170], 0.09, 0.2, 'triangle'); tone([210, 150], 0.09, 0.14, 'triangle', 0.07); break;
@@ -501,6 +551,7 @@ function layout() {
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   u = Math.max(0.7, Math.min(1.5, Math.min(W, H) / 420));
   const hudB = $('hud').getBoundingClientRect().bottom - box.top;
+  hudBot = hudB;
   surfY = Math.min(H * 0.6, Math.max(H * 0.28, hudB + 125 * u));
   cx = W / 2; setZone();
   if (!kx) kx = cx;
@@ -517,16 +568,20 @@ function layout() {
 /* ---------- HUD ---------- */
 function signText() {
   const L = S.level, lv = 'LEVEL ' + L;
+  if (phase === 'swim' || phase === 'swimwait') return [lv + ' LOOT SWIM', 'Tap to paddle up. Grab materials. Dodge the grumps.'];
   if (phase === 'boss') return [lv + ' BOSS', (boss ? boss.name : 'A boss') + ' has floated in.'];
-  if (phase === 'chain') return [lv + ' CLEAR', 'The guards chained it up again.'];
-  if (L <= 3 || (phase === 'locked' && lock.type === 'riddle')) return phase === 'locked' ? [lv + ': LOCKED IN', 'Help the ' + who() + ' escape.']
+  if (phase === 'chain') return [lv + ' CLEAR', S.story ? CREDIT[L % CREDIT.length] : 'The guards chained it up again.'];
+  if (L <= 3 || (phase === 'locked' && lock.type !== 'none')) return phase === 'locked' ? [lv + ': LOCKED IN', 'Help the ' + who() + ' escape.']
     : [lv + ': THE ' + who().toUpperCase() + ' ESCAPED BECAUSE', ESCAPES[L - 1]];
-  return [lv + ': THEY RELEASED THE ' + who().toUpperCase() + ' BECAUSE', REASONS[(L - 4) % REASONS.length]];
+  return [lv + ': THEY RELEASED THE ' + who().toUpperCase() + ' BECAUSE', isLandLevel() ? 'Someone released it at the beach. Next to a road.' : REASONS[(L - 4) % REASONS.length]];
 }
 let hudShown = false;
 function hud() {
   const hBefore = $('hud').offsetHeight;
   $('count').firstChild.nodeValue = String(S.score);
+  $('count').lastChild.textContent = pointsLabel();
+  $('b-menu').lastChild.nodeValue = S.story && decree === 'menu' ? 'Royal Menu' : 'Menu';
+  $('score').classList.toggle('kinged', S.story && S.level >= 5);
   const ft = 2 + Math.floor(S.score / 8);
   const name = S.score < 20 ? 'Tiny squid' : S.score < 80 ? 'Squid' : S.score < 200 ? 'Small Kraken' : S.score < 450 ? 'Kraken' : 'Big Kraken';
   $('size').textContent = 'Lv ' + S.level + ' · ' + ft + ' ft';
@@ -534,17 +589,23 @@ function hud() {
   $('waves').textContent = 'Waves ' + S.waves + '/3';
   $('next').textContent = phase === 'locked' ? 'Locked in'
     : phase === 'play' ? 'Boss in ' + Math.max(0, goal() - lvlPts)
-    : phase === 'boss' ? 'Boss: ' + (boss ? boss.hp : 0) + ' hits left' : 'Level clear!';
-  $('ink').hidden = phase === 'locked';
+    : phase === 'boss' ? 'Boss: ' + (boss ? boss.hp : 0) + ' hits left'
+    : phase === 'swim' && sw ? 'Loot: ' + sw.n + (ride > 0 ? '' : '') : 'Level clear!';
+  $('ink').hidden = phase === 'locked' || phase === 'swim';
   $('ink').textContent = inkT > 0 ? 'INK! x2' : 'Ink ' + streak + '/' + need();
   if (S.station && $('b-craft').hidden && hudShown && menuCollapsed() && !$('hud').classList.contains('open')) $('b-menu').classList.add('new');
   $('b-craft').hidden = !S.station; hudShown = true;
-  const [head, text] = signText();
+  let [head, text] = signText();
+  if (S.story && decree === 'sign') text += ' Long live the King.';
   if (head + text !== signKey) { signKey = head + text; $('because').textContent = head; $('reason').textContent = text; }
   $('b-slow').textContent = 'Slow: ' + (S.slow ? 'ON' : 'OFF');
   $('b-slow').setAttribute('aria-pressed', String(S.slow));
   $('b-sound').textContent = 'Sound: ' + (S.sound ? 'ON' : 'OFF');
   $('b-sound').setAttribute('aria-pressed', String(S.sound));
+  $('b-story').textContent = 'Story: ' + (S.story ? 'ON' : 'OFF');
+  $('b-story').setAttribute('aria-pressed', String(S.story));
+  $('b-buzz').textContent = 'Buzz: ' + BUZZNAME[S.buzzLv];
+  $('b-buzz').setAttribute('aria-pressed', String(S.buzzLv > 0));
   if ($('hud').offsetHeight !== hBefore) layout();
 }
 function panel() {
@@ -582,6 +643,18 @@ function puzBtn(label, fn) {
 }
 function setupLock() {
   phase = 'locked'; released = false; boss = null; lvlPts = 0;
+  if (lock.game) lock.game.dead = true;
+  lock.game = null;
+  if (S.story && STORY.scenes[S.level] && S.sceneAt < S.level) {
+    lock.type = 'scene'; lock.token++; $('puz').hidden = true;
+    playScene(STORY.scenes[S.level], () => {
+      const sc = STORY.scenes[S.level];
+      S.sceneAt = S.level;
+      if (sc.give) { for (const k of SWK) S.parts[k] += sc.give; S.station = true; announce('Your friends chipped in: ' + sc.give + ' of every material.', 5); }
+      save(); setupLock(); hud();
+    });
+    return;
+  }
   const token = ++lock.token, L = S.level;
   $('puz').hidden = true;
   lock.type = 'none';
@@ -611,12 +684,25 @@ function setupLock() {
         later(token, 1100, () => unlock(R.line));
       } else { b.disabled = true; msg(R.no[o.i]); tone([200, 150], 0.15, 0.1); }
     }));
+  } else if (L >= 5 && L % 6 === 5) {
+    lock.type = 'odd';
+    const R = ODD[Math.floor(L / 6) % ODD.length];
+    puzShow('Level ' + L + ': Odd one out', R.q);
+    R.a.map((text, i) => ({text, i})).sort(() => Math.random() - 0.5).forEach(o => puzBtn(o.text, b => {
+      if (o.i === R.ok) { msg(R.yes); chime(2); for (const x of $('pz-btns').children) x.disabled = true; later(token, 1100, () => unlock(R.line)); }
+      else { b.disabled = true; msg('Not that one. ' + R.hint); tone([200, 150], 0.15, 0.1); }
+    }));
+  } else if (L >= 10 && L % 6 === 4) {
+    lock.type = 'pairs';
+    pairsGame(token);
   } else if (L === 3) {
     lock.type = 'order'; lock.pos = 0;
     lock.seq = [0, 1, 2].sort(() => Math.random() - 0.5);
     puzShow('Level 3: Remember the chains', 'Watch the order.');
     lock.btns = CHAINS.map((n, i) => puzBtn(n, () => orderTap(i)));
     watch(token);
+  } else if (S.story && (L === 4 || L % 6 === 2 || (L >= 7 && L % 6 === 1)) && S.safeAt < L) {
+    startContest(token);
   }
 }
 const arrowPos = () => (Math.sin(time * (S.slow ? 0.9 : 1.6)) + 1) / 2;
@@ -657,7 +743,10 @@ function unlock(line) {
   leverT = 1; leverSide = -leverSide;
   tone([120, 240], 0.35, 0.12); splash(0.06); buzz(30);
   say(line, 2.6);
+  twist = twistFor(S.level); ride = 0; rideDone = false; setZone(); setDecree();
   if (isShipLevel()) announce('Battleship level! Sailors first, then the big ship.', 4);
+  else if (isLandLevel()) announce('Land level! Smack the traffic. A big friend may give you a lift.', 4.5);
+  else if (twist !== 'none') announce(TWISTTXT[twist], 4.5);
   hud();
   try { cv.focus({preventScroll: true}); } catch (e) {}
 }
@@ -666,19 +755,19 @@ function unlock(line) {
 function spawn(type) {
   const T = TYPES[type];
   const dir = tutorial() ? 1 : (Math.random() < 0.5 ? 1 : -1);
-  let speed = W / T.cross * (1 + 0.07 * Math.min(8, S.level - 1));
+  let speed = W / T.cross * tuneSpeed() * (twist === 'storm' ? 1.15 : 1) * (decree === 'faster' ? 1.12 : 1);
   if (tutorial()) speed *= 0.7;
   const t = {type, w: T.w, dir, speed, x: dir > 0 ? -T.w * u : W + T.w * u, yo: 0, vx: 0, vy: 0, rot: 0, spin: 0, age: 0, kick: 0, boost: 0,
     fly: false, hero: FRIENDS.includes(type), waved: false, ph: Math.random() * 6, v: Math.floor(Math.random() * CAPES.length)};
   if (t.hero) t.pep = cycle(PEP, type, 'p');
   else if (inkT > 0) t.inked = true;
-  if (type === 'boss') { t.hp = t.max = Math.min(9, 3 + S.level); t.name = BOSSES[(S.level - 1) % BOSSES.length]; t.hat = (S.level - 1) % 4;
-    if (isShipLevel()) { t.ship = true; t.w = 230; t.hp = t.max = 8; t.name = 'The S.S. Unsmackable'; } }
+  if (type === 'boss') { t.hp = t.max = Math.min(12, 3 + S.level); t.name = BOSSES[(S.level - 1) % BOSSES.length]; t.hat = (S.level - 1) % 4;
+    if (isShipLevel()) { t.ship = true; t.w = 230; t.hp = t.max = 8; t.name = 'The S.S. Unsmackable'; } else if (isLandLevel()) t.name = "The Mayor's Parade Duck"; else if (isKingBoss()) { t.king = true; t.name = 'The King, in the Royal Swan'; } }
   targets.push(t);
   return t;
 }
 const ringGap = t => Math.min(Math.abs(t.x - (kx - off())), Math.abs(t.x - (kx + off())));
-function inZone(t) { return !t.fly && ringGap(t) < zone + t.w * u * 0.3; }
+function inZone(t) { return !t.fly && !t.down && ringGap(t) < zone + t.w * u * 0.3; }
 function nearest() {
   let best = null;
   for (const t of targets) if (!t.fly && !(t.hero && t.waved) && (!best || ringGap(t) < ringGap(best))) best = t;
@@ -695,6 +784,7 @@ function part(t) {
   return ' · ' + PARTS[k].toLowerCase() + ' +' + n;
 }
 function gain(n, x, y, label, extra) {
+  if (ride > 0) n *= 2;
   S.score += n;
   if (phase === 'play') lvlPts += n;
   pops.push({x, y, text: (label || '+' + n) + (extra || ''), life: 1.5});
@@ -719,16 +809,18 @@ function hit(t, quiet) {
     }
   }
   const sy = wave(t.x);
-  hits++;
+  hits++; S.st.smacks++; kingHit(t);
   if (t.type === 'boss') {
     t.hp -= S.gear === 'slippers' ? 2 : 1; t.kick = 1;
+    if (t.king) { pops.push({x: t.x, y: sy - 190 * u, text: cycle(KINGSAY, 'ouch', 'k'), life: 1.8}); if (t.hp <= 0) S.st.kings++; }
     if (t.ship) { const s = spawn('sailor'); s.x = t.x + rand(-60, 60) * u; pops.push({x: t.x, y: sy - 170 * u, text: pick(['Man overboard!', 'Not again!', 'I just mopped!', 'My hat!']), life: 1.8}); } t.boost = t.inked ? 0 : 1.2;
+    if (!t.ship && S.level >= 5 && t.hp > 0 && t.hp % 3 === 0) for (const sd of [-1, 1]) { const dk = spawn('duckling'); dk.dir = sd; dk.x = t.x + sd * 80 * u; }
     if (!quiet) fx('squeak');
     if (t.hp > 0) { gain(t.inked ? 4 : 2, t.x, sy - 130 * u, null, part(t)); return; }
     gain(25, t.x, sy - 130 * u, 'BOSS! +25', part(t));
     rescue(t.ship ? 1 : 0.4, t.x, sy - 190 * u);
-    launch(t); boss = null; phase = 'chain'; chainT = 0;
-    announce('Level ' + S.level + ' clear! Uh oh. Here come the guards.', 4.5);
+    launch(t); boss = null; phase = 'swimwait'; chainT = 0; S.st.bosses++;
+    announce('Level ' + S.level + ' clear! Quick, grab the loot before the guards come.', 4);
     chime(4); buzz([30, 40, 30, 40, 60]);
     return;
   }
@@ -752,14 +844,17 @@ function hit(t, quiet) {
   }
 }
 function tap() {
+  if (scene) { nextLine(); return; }
   if (paused || rocket) return;
   initAudio();
+  if (phase === 'swim') { swimTap(); return; }
   if (phase === 'locked') {
     if (S.level >= 4 && lock.type === 'none') unlock(S.outfit === 'plain' ? 'I was asleep.' : 'I am OUT! Any heroes here?!');
     else if (lock.type === 'timing') timingTap();
+    else if (lock.game && !lock.game.done) { const g = lock.game; if (g.kind === 'knock') GAMES.knock.tap(g); else if (g.kind === 'nibble') GAMES.nibble.pull(g); else if (g.kind === 'stamp') GAMES.stamp.tap(g); else if (g.kind === 'safe') GAMES.safe.stop(g); }
     return;
   }
-  if (phase === 'chain' || (tent.on && tent.t < 0.8)) return;
+  if (phase === 'chain' || phase === 'swimwait' || (tent.on && tent.t < 0.8)) return;
   const hero = targets.find(t => t.hero && !t.waved && inZone(t));
   if (hero) {
     tent = {on: true, t: 0, mode: 'wave', hit: true, doomed: [], side: Math.abs(hero.x - (kx - off())) < Math.abs(hero.x - (kx + off())) ? -1 : 1};
@@ -786,7 +881,7 @@ function tap() {
   tone([180, 320], 0.12, 0.07);
 }
 function inkBlast() {
-  inkT = S.pets.puff ? 8 : 6; inkBurst = 0.001;
+  inkT = S.pets.puff ? 8 : 6; inkBurst = 0.001; S.st.inks++;
   for (const t of targets) if (!t.hero && !t.fly) t.inked = true;
   announce('INK BLAST! Everything is confused and worth double.', 4);
   say(INKSAY[S.outfit], 2.6);
@@ -812,7 +907,7 @@ function slap() {
   }
   got.forEach((t, i) => hit(t, i > 0));
   if (got.length > 1 && got.some(t => t.x < kx) && got.some(t => t.x >= kx)) { const dbl = (S.gear === 'floaty' ? 6 : 3) + (S.pets.bubbles ? 2 : 0);
-    gain(dbl, kx, wave(kx) - 110 * u, 'DOUBLE! +' + dbl); chime(2); }
+    gain(dbl, kx, wave(kx) - 110 * u, 'DOUBLE! +' + dbl); S.st.doubles++; chime(2); }
   if (S.gear === 'pan') tone([880, 860], 0.25, 0.06);
   else if (S.gear === 'glove') tone([150, 90], 0.12, 0.12, 'triangle');
   else if (S.gear === 'tuba') tone([116, 110], 0.3, 0.13, 'triangle');
@@ -825,6 +920,7 @@ function slap() {
   save(); hud();
 }
 function update(dt) {
+  if (phase === 'swim' && sw) { updateSwim(dt); return; }
   time += dt;
   const sp = S.slow ? 0.5 : 1, active = phase === 'play' || phase === 'boss';
   scale += (targetScale() - scale) * Math.min(1, dt * 2);
@@ -845,7 +941,7 @@ function update(dt) {
 
   if (active) {
     const normal = targets.filter(t => !t.hero && !t.fly && t.type !== 'boss').length;
-    const max = phase === 'boss' ? 1 : tutorial() ? 1 : Math.min(4, 1 + S.level);
+    const max = phase === 'boss' ? 1 : tutorial() ? 1 : Math.min(4, 1 + S.level) + (twist === 'rush' ? 1 : 0) + (S.level >= 9 ? 1 : 0);
     if (mate && (mate.t -= dt * sp) <= 0) { const m = spawn('pirate'); m.dir = mate.dir; m.speed = mate.speed; m.x = m.dir > 0 ? -m.w * u : W + m.w * u; mate = null; }
     spawnT -= dt * sp;
     if (spawnT <= 0 && normal < max) {
@@ -855,16 +951,20 @@ function update(dt) {
       if (L >= 3) pool = ['pirate', 'cruise', 'raft', 'gunboat', 'gunboat'];
       if (L >= 4) pool = ['pirate', 'cruise', 'raft', 'gunboat', 'cape', 'cape'];
       if (L >= 5) pool = ['pirate', 'raft', 'gunboat', 'cape', 'cape', 'ufo', 'ufo'];
+      if (L >= 6) pool = pool.concat(['jetski', 'jetski']);
+      if (L >= 7) pool = pool.concat(['sub', 'sub']);
       if (isShipLevel()) pool = ['sailor', 'sailor', 'sailor', 'gunboat', 'gunboat', 'raft'];
+      if (isLandLevel()) pool = ['car', 'car', 'bus', 'icecream', 'house'];
       const trashy = !tutorial() && Math.random() < (S.cleaned < 20 ? 0.3 : 0.12) && !targets.some(t => t.type === 'trash' && !t.fly);
       const nt = spawn(tutorial() ? 'row' : trashy ? 'trash' : pick(pool));
       if (nt.type === 'pirate' && S.level >= 3) mate = {t: 144 * u / nt.speed, dir: nt.dir, speed: nt.speed};
-      spawnT = tutorial() ? 0.8 : L < 4 ? rand(1.5, 2.6) : rand(1.0, 1.9);
+      spawnT = (tutorial() ? 0.8 : L < 4 ? rand(1.5, 2.6) : rand(1.0, 1.9)) * (twist === 'rush' ? 0.65 : 1);
     }
     if (S.level >= 2) {
       heroT -= dt * sp;
       if (heroT <= 0 && !targets.some(t => t.hero)) { spawn(pick(FRIENDS)); heroT = rand(18, 28) * (S.made.lamp ? 0.5 : 1); }
     }
+    if (isLandLevel() && phase === 'play' && !rideDone && lvlPts >= goal() * 0.4) startRide();
     if (phase === 'play' && lvlPts >= goal()) {
       boss = spawn('boss'); phase = 'boss';
       announce('BOSS: ' + boss.name + '! Smack it ' + boss.hp + ' times.', 4.5);
@@ -873,6 +973,8 @@ function update(dt) {
   }
   for (const t of targets) {
     t.age += dt; t.kick = Math.max(0, t.kick - dt * 2); t.boost = Math.max(0, t.boost - dt);
+    if (t.type === 'sub') t.down = !t.inked && !t.fly && (t.age % 3.4) > 2.1;
+    if (t.type === 'jetski' && !t.inked && !t.fly && (t.age % 2.4) < 0.6) t.boost = Math.max(t.boost, 0.1);
     if (t.bye > 0 && (t.bye -= dt) <= 0) t.leave = true;
     if (t.leave) { t.yo += (t.type === 'mothman' ? -1 : 1) * 110 * u * dt; if (Math.abs(t.yo) > 200 * u) t.x = -9999; }
     if (t.fly) { t.x += t.vx * dt; t.yo += t.vy * dt; t.vy += 300 * u * dt; t.rot += t.spin * dt; }
@@ -900,6 +1002,10 @@ function update(dt) {
     }
     if (power.t >= 1) power = null;
   }
+  tickStory(dt, active); tickRoyal(dt, active);
+  rl += ((ride > 0 ? 1 : 0) - rl) * Math.min(1, dt * 4);
+  if (ride > 0 && (ride -= dt) <= 0) endRide();
+  if (phase === 'swimwait') { chainT += dt; if (chainT > 1.8) startSwim(); }
   if (phase === 'chain') {
     chainT += dt;
     if (chainT > 2 && released) { released = false; tone([200, 90], 0.25, 0.14, 'triangle'); buzz(40); say('Oh, come ON.', 2); }
@@ -907,7 +1013,9 @@ function update(dt) {
   }
   if (inkT > 0 && (inkT -= dt) <= 0) { inkT = 0; for (const t of targets) t.inked = false; hud(); }
   if (inkBurst > 0 && (inkBurst += dt / 0.9) >= 1) inkBurst = 0;
-  if (rocket > 0 && (rocket += dt / 5) >= 1) { rocket = 0; say('Space was fine. I left soup on.', 3.5); }
+  if (rocket > 0 && (rocket += dt / 5) >= 1) { rocket = 0;
+    if (S.story && !S.finale) { S.finale = true; save(); playScene(STORY.finale, () => { say('Space was fine. I left soup on. We all did.', 3.5); }, true); }
+    else say(S.story ? 'Space was fine. I left soup on. We all did.' : 'Space was fine. I left soup on.', 3.5); }
   for (const f of fishes) { f.x += f.dir * f.v * u * dt; if (f.x > W + 40) f.x = -40; if (f.x < -40) f.x = W + 40; }
   if (!reduced) for (const b of bubs) { b.y -= b.v * dt; if (b.y < 0) b.y = 1; }
   for (const d of drops) { d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 700 * u * dt; d.life -= dt; }
@@ -956,7 +1064,7 @@ function drawTarget(t) {
   ctx.rotate(tilt);
   ctx.scale(u * t.dir, u);
   ink(3);
-  switch (t.type) {
+  if (!drawExtra(t)) switch (t.type) {
     case 'row':
       line(4, -16, 30, 10);
       disc(0, -24, 8, '#FFF4E0');
@@ -1118,7 +1226,7 @@ function mantle(x, r, hy) {
 }
 function krakenBox() {
   const r = Math.min(60 * u * scale, (H - surfY) / 4.6);
-  const floatY = H - Math.max(r * 2.5, 118 * u) + (reduced ? 0 : Math.sin(time * 1.5) * 5 * u);
+  const floatY = lerp(H - Math.max(r * 2.5, 118 * u), surfY + r * 0.9, rl) + (reduced ? 0 : Math.sin(time * 1.5) * 5 * u);
   return {r, hy: floatY + (1 - emerge) * (H - floatY + r * 2.4)};
 }
 function drawKraken() {
@@ -1297,13 +1405,16 @@ function wavePath(off) {
 }
 
 function draw() {
+  if (phase === 'swim' && sw) { drawSwim(); return; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.setLineDash([]);
   ctx.drawImage(skyImg, 0, 0, W, H);
 
   /* far swell, behind the boats */
   wavePath(140); ctx.fillStyle = 'rgba(160,216,208,.75)'; ctx.fill();
+  if (isLandLevel()) drawLand();
   for (const t of targets) drawTarget(t);
+  if (decree === 'crown') drawCrowns();
 
   /* near sea with a rolling top edge */
   ctx.save(); wavePath(0); ctx.clip();
@@ -1329,6 +1440,7 @@ function draw() {
   ctx.beginPath(); ctx.moveTo(0, wave(0));
   for (let x = 8; x <= W + 8; x += 8) ctx.lineTo(x, wave(x));
   ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3.5 * u; ctx.lineJoin = 'round'; ctx.stroke();
+  if (twist === 'fog' && released && (phase === 'play' || phase === 'boss')) drawFog();
 
   /* smack ring follows the Kraken: dashed when empty, solid and thick when something is inside */
   if (released) for (const rx of [kx - off(), kx + off()]) {
@@ -1340,10 +1452,13 @@ function draw() {
   }
 
   drawHome();
+  if (S.story) drawCast();
   drawChain();
+  if (rl > 0.02) drawRide();
   const k = drawKraken();
   drawPower();
   drawRocket();
+  if (S.story && chat) drawChat();
   if (inkBurst > 0) {
     const p = inkBurst, R = p * W * 0.55;
     ctx.fillStyle = 'rgba(42,34,80,' + ((1 - p) * 0.55).toFixed(3) + ')';
@@ -1383,6 +1498,7 @@ function frame(now) {
   last = now;
   if (!paused) update(dt);
   if (lock.type === 'timing') $('pz-arrow').style.left = (arrowPos() * 100).toFixed(1) + '%';
+  if (lock.game) gameFrame();
   if ($('hush').hidden !== $('puz').hidden) $('hush').hidden = $('puz').hidden;
   if (bench && bench.dot) bench.dot.style.transform = 'scale(' + (reduced ? 1 : 0.2 + 0.8 * beatPos()).toFixed(3) + ')';
   draw();
@@ -1628,15 +1744,17 @@ function build(r) {
 function launchShip() {
   S.flown = true; save(); closeCraft();
   rocket = 0.001;
-  announce('The ' + who() + ' built a space ship and released ITSELF. Into space.', 6);
+  announce(S.story ? 'Everyone piles into the space ship. Dave brings the bucket. Nobody invited the King.' : 'The ' + who() + ' built a space ship and released ITSELF. Into space.', 6);
   chime(4); noise(0.2, 300, 1.2); buzz([40, 40, 80]);
 }
 function craftPanel() {
   endBench();
   $('craft').querySelector('.card').scrollTop = 0;
-  for (const id of ['craft', 'tank', 'farm']) $('r-' + id).setAttribute('aria-pressed', String(room === id));
-  $('ct').textContent = room === 'craft' ? 'Secret craft station' : room === 'tank' ? 'Aquarium' : 'Seafarm';
+  for (const id of ['craft', 'tank', 'farm', 'medal', 'story']) $('r-' + id).setAttribute('aria-pressed', String(room === id));
+  $('ct').textContent = room === 'craft' ? 'Secret craft station' : room === 'tank' ? 'Aquarium' : room === 'medal' ? 'Medals' : room === 'story' ? 'Story' : 'Seafarm';
   if (room === 'tank') { tankPanel(); return; }
+  if (room === 'medal') { medalPanel(); kingShelf(); return; }
+  if (room === 'story') { storyPanel(); return; }
   if (room === 'farm') { farmPanel(); return; }
   $('c-parts').textContent = 'Every smack drops a part. You have: ' + Object.keys(PARTS).map(k => PARTS[k] + ' ' + S.parts[k]).join(', ') + '. Gifts ready: ' + S.gifts + '.';
   const list = $('c-list');
@@ -1669,6 +1787,912 @@ function craftPanel() {
   } else add(S.flown ? 'Fly the space ship again.' : 'LAUNCH. The Kraken releases itself.', true, launchShip);
 }
 
+/* ---------- build 4.0: loot swim, land level, level twists, new locks, medals ---------- */
+const isLandLevel = () => S.level >= 6 && S.level % 4 === 2;
+const twistFor = L => (L < 5 || isShipLevel() || isLandLevel()) ? 'none' : ['storm', 'fog', 'rush'][L % 3];
+const TWISTTXT = {storm: 'Twist: STORM. Big waves, faster boats.', fog: 'Twist: FOG. Things appear late. Watch the middle.', rush: 'Twist: RUSH HOUR. The sea is packed.'};
+const mod = (a, n) => ((a % n) + n) % n;
+
+/* extra lock mini games */
+const ODD = [
+  {q: 'Three of these float. One sinks. Tap the sinker.', a: ['Rubber duck', 'Beach ball', 'Anchor', 'Pool noodle'], ok: 2, hint: 'Which one is heavy on purpose?', yes: 'Anchors sink. That is their whole job.', line: 'Sunk it.'},
+  {q: 'Three are famous monsters. One is just Dave. Tap Dave.', a: ['Nessie', 'Bigfoot', 'Dave', 'Mothman'], ok: 2, hint: 'One of them leans on levers.', yes: 'That is Dave. Hi, Dave.', line: 'Classic Dave.'},
+  {q: 'Three are loud. One is quiet. Tap the quiet one.', a: ['Tuba', 'Foghorn', 'Slippers', 'Seagull'], ok: 2, hint: 'Which one is soft and furry?', yes: 'Slippers. Silent and cozy.', line: 'Shhh.'},
+  {q: 'Three belong in the sea. One is a mistake. Tap the mistake.', a: ['Kelp', 'Crab', 'Shopping cart', 'Clam'], ok: 2, hint: 'Which one has wheels?', yes: 'A shopping cart. Somebody is in trouble.', line: 'I am keeping the cart.'}
+];
+const PAIRSETS = [['Boot', 'Tuba', 'Sock'], ['Crab', 'Clam', 'Kelp'], ['Duck', 'Spoon', 'Lamp']];
+function pairsGame(token) {
+  const names = PAIRSETS[Math.floor(S.level / 3) % PAIRSETS.length], cards = names.concat(names).sort(() => Math.random() - 0.5);
+  let open = [], found = 0, busy = false;
+  puzShow('Level ' + S.level + ': Match the pairs', 'Tap two cards. Find the three matching pairs. No rush.');
+  const btns = cards.map((name, i) => puzBtn('?', b => {
+    if (busy || b.disabled || open.includes(i)) return;
+    b.textContent = name; b.classList.add('now'); open.push(i); tone([400 + i * 40], 0.12, 0.08);
+    if (open.length < 2) return;
+    const a = open[0], c = open[1];
+    if (cards[a] === cards[c]) {
+      btns[a].disabled = btns[c].disabled = true; open = []; found++;
+      msg('A pair! ' + found + ' of 3.'); chime(2);
+      if (found >= 3) later(token, 900, () => unlock('I matched things. On purpose.'));
+    } else {
+      busy = true; msg('Not a pair. Remember where they were.');
+      later(token, S.slow ? 1700 : 1000, () => { for (const k of open) { btns[k].textContent = '?'; btns[k].classList.remove('now'); } open = []; busy = false; });
+    }
+  }));
+}
+
+/* earned rewards: each medal pays out once */
+const MEDALS = [
+  {id: 'm100', name: 'Century', how: 'Land 100 smacks.', p: () => S.st.smacks + ' of 100', ok: () => S.st.smacks >= 100, give: {junk: 5}},
+  {id: 'm500', name: 'Smack Pro', how: 'Land 500 smacks.', p: () => S.st.smacks + ' of 500', ok: () => S.st.smacks >= 500, give: {metal: 8, goo: 4}},
+  {id: 'dbl', name: 'Two-Timer', how: 'Land 10 double smacks.', p: () => S.st.doubles + ' of 10', ok: () => S.st.doubles >= 10, give: {rubber: 4}},
+  {id: 'ink', name: 'Ink Artist', how: 'Set off 5 ink blasts.', p: () => S.st.inks + ' of 5', ok: () => S.st.inks >= 5, give: {goo: 4}},
+  {id: 'boss', name: 'Boss Bonker', how: 'Beat 5 bosses.', p: () => S.st.bosses + ' of 5', ok: () => S.st.bosses >= 5, give: {quack: 2}},
+  {id: 'swim', name: 'Water Level Survivor', how: 'Finish a loot swim.', ok: () => S.st.swims >= 1, give: {wood: 3}},
+  {id: 'dry', name: 'Untouchable', how: 'Finish a loot swim with no bonks.', ok: () => S.st.perfect >= 1, gift: 1},
+  {id: 'haul', name: 'Big Haul', how: 'Grab 15 materials in one swim.', p: () => 'best ' + S.st.haul, ok: () => S.st.haul >= 15, give: {metal: 5}},
+  {id: 'ride', name: 'Piggyback', how: 'Ride on Bigfoot in a land level.', ok: () => S.st.rides >= 1, give: {cloth: 5}},
+  {id: 'clean', name: 'Sparkling Sea', how: 'Smack 20 garbage piles.', p: () => Math.min(20, S.cleaned) + ' of 20', ok: () => S.cleaned >= 20, give: {wood: 3, rubber: 3, cloth: 3}},
+  {id: 'pets', name: 'Full Tank', how: 'Rescue all 5 pets.', ok: () => PETS.every(q => S.pets[q.id]), give: {quack: 3}},
+  {id: 'lv10', name: 'Regular', how: 'Reach level 10.', p: () => 'level ' + S.level, ok: () => S.level >= 10, give: {goo: 5, metal: 5}}
+];
+const payText = m => m.gift ? m.gift + ' gift for a hero' : Object.keys(m.give).map(k => m.give[k] + ' ' + PARTS[k].toLowerCase()).join(', ');
+function award() {
+  for (const m of MEDALS) if (!S.medals[m.id] && m.ok()) {
+    S.medals[m.id] = true; S.station = true;
+    if (m.give) for (const k of Object.keys(m.give)) S.parts[k] += m.give[k];
+    if (m.gift) S.gifts += m.gift;
+    announce('MEDAL: ' + m.name + '! Reward: ' + payText(m) + '. See Cage, then Medals.', 5.5);
+    chime(4);
+  }
+}
+function medalPanel() {
+  const have = MEDALS.filter(m => S.medals[m.id]).length;
+  $('c-parts').textContent = 'Medals are earned by playing well. Each one pays out once. ' + have + ' of ' + MEDALS.length + ' earned.';
+  $('c-list').textContent = '';
+  for (const m of MEDALS) {
+    const got = !!S.medals[m.id];
+    const b = roomBtn(got ? 'EARNED: ' + m.name + '. ' + m.how + ' Paid: ' + payText(m) + '.' : 'Not yet: ' + m.name + '. ' + m.how + (m.p ? ' (' + m.p() + ')' : '') + ' Pays: ' + payText(m) + '.', got, () => { initAudio(); tone([520, 780], 0.2, 0.08); });
+    if (got) b.setAttribute('aria-pressed', 'true');
+  }
+}
+
+/* land level: a beach road, and a lift from Bigfoot */
+function startRide() {
+  ride = S.slow ? 20 : 14; rideDone = true; S.st.rides++; setZone();
+  announce('Bigfoot: "Hop on, little buddy. I have never driven before."', 5);
+  say('I am tall now. Double points!', 3); chime(3); buzz([30, 30, 60]);
+}
+function endRide() { ride = 0; setZone(); announce('Bigfoot: "This is my stop. Tell no one."', 3.5); }
+function drawLand() {
+  const y = surfY, r = seeded(5);
+  ink(3 * u);
+  for (let i = 0; i < 7; i++) {
+    const bw = (40 + r() * 50) * u, bh = (50 + r() * 90) * u, bx = i * W / 6.5 - 20 * u + r() * 20 * u;
+    box(bx, y - 22 * u - bh, bw, bh, ['#F7C6D0', '#E3D4F5', '#BFE3F0', '#FFE2B8'][i % 4]);
+    ctx.fillStyle = '#FFFFFF';
+    for (let wy = y - 22 * u - bh + 12 * u; wy < y - 36 * u; wy += 22 * u) for (let wx = bx + 8 * u; wx < bx + bw - 12 * u; wx += 18 * u) ctx.fillRect(wx, wy, 8 * u, 10 * u);
+  }
+  box(-4, y - 22 * u, W + 8, 26 * u, '#8D99A6');
+  ctx.setLineDash([16 * u, 14 * u]); ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3 * u; line(0, y - 9 * u, W, y - 9 * u); ctx.setLineDash([]);
+}
+function drawRide() {
+  const k = krakenBox(), x = kx, top = k.hy + k.r * 1.25 + (1 - rl) * 220 * u, step = reduced ? 0 : Math.sin(time * 6) * 4 * u;
+  ink(3 * u);
+  oval(x, top + 150 * u, 86 * u, 130 * u, FUR);
+  tube(x - 70 * u, top + 80 * u, x - 112 * u, top + 30 * u + step, x - 86 * u, top - 6 * u, 22 * u, FUR);
+  tube(x + 70 * u, top + 80 * u, x + 112 * u, top + 30 * u - step, x + 86 * u, top - 6 * u, 22 * u, FUR);
+  ink(3 * u); disc(x, top + 34 * u, 44 * u, FUR);
+  oval(x, top + 44 * u, 26 * u, 18 * u, '#B07A4A');
+  dot(x - 10 * u, top + 38 * u, 3.5 * u); dot(x + 10 * u, top + 38 * u, 3.5 * u);
+  ctx.beginPath(); ctx.arc(x, top + 46 * u, 8 * u, 0.2, Math.PI - 0.2); ctx.stroke();
+}
+function drawFog() {
+  for (const side of [0, 1]) {
+    const g = ctx.createLinearGradient(side ? W : 0, 0, side ? W * 0.62 : W * 0.38, 0);
+    g.addColorStop(0, 'rgba(255,255,255,.97)'); g.addColorStop(0.7, 'rgba(255,255,255,.82)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(side ? W * 0.62 : 0, 0, W * 0.38, surfY + 14 * u);
+  }
+}
+/* new vehicles and sea tricksters, drawn inside drawTarget's local space */
+function drawExtra(t) {
+  const wheel = x => { disc(x, -6, 8, '#5B5670'); disc(x, -6, 3, '#C9D2DA'); };
+  if (t.type === 'boss' && t.king) { drawKing(t); return true; }
+  switch (t.type) {
+    case 'car':
+      poly([-22, -26, -14, -42, 16, -42, 26, -26], '#BFE3F0');
+      box(-40, -26, 80, 18, CAPES[t.v].body);
+      wheel(-24); wheel(24);
+      return true;
+    case 'bus':
+      box(-72, -48, 144, 40, '#F2C14E');
+      for (let i = -60; i < 60; i += 24) box(i, -42, 16, 14, '#BFE3F0');
+      wheel(-46); wheel(46);
+      return true;
+    case 'icecream':
+      poly([-10, -44, 10, -44, 0, -62], '#F2C14E'); disc(0, -66, 9, '#F7C6D0');
+      box(-52, -44, 104, 36, '#FFFFFF');
+      box(-40, -36, 34, 16, '#BFE3F0'); line(4, -26, 44, -26);
+      wheel(-32); wheel(32);
+      return true;
+    case 'house':
+      poly([-48, -58, 0, -88, 48, -58], KR);
+      box(-40, -58, 80, 44, '#F7C6D0');
+      box(-8, -38, 16, 24, '#8C5A3C'); box(16, -48, 14, 14, '#BFE3F0');
+      box(-64, -14, 128, 8, '#8D99A6');
+      wheel(-44); wheel(44);
+      return true;
+    case 'sub':
+      line(14, -34, 14, -52); line(14, -52, 26, -52);
+      if (!t.down) { box(-10, -34, 22, 22, '#8D99A6'); oval(0, -8, 58, 15, '#8D99A6'); disc(-26, -8, 5, '#BFE3F0'); disc(26, -8, 5, '#BFE3F0'); }
+      else disc(26, -52, 4, '#BFE3F0');
+      return true;
+    case 'jetski':
+      disc(-4, -28, 8, '#FFF4E0'); box(-10, -20, 12, 14, '#B24C8F'); line(4, -16, 20, -14);
+      poly([-34, -6, 36, -6, 26, 10, -28, 10], '#FFFFFF');
+      line(-40, -2, -52, -10); line(-40, 2, -54, 0);
+      return true;
+    case 'duckling':
+      oval(0, -8, 20, 13, '#FFD23F'); disc(16, -22, 10, '#FFD23F');
+      poly([24, -24, 34, -21, 24, -17], '#F08A24'); dot(18, -24, 2);
+      return true;
+  }
+  return false;
+}
+
+/* ---------- loot swim: a short side-scrolling dive after every boss ---------- */
+const SWK = ['wood', 'metal', 'rubber', 'cloth', 'goo', 'junk'];
+const SWL = {wood: 'W', metal: 'M', rubber: 'R', cloth: 'C', goo: 'G', junk: 'J', quack: 'Q'};
+const BIOMES = [
+  {name: 'Kelp Forest', tint: 'rgba(40,120,90,.18)', far: '#3E8E7E'},
+  {name: 'Shipwreck Alley', tint: 'rgba(90,70,40,.20)', far: '#6E6A8A'},
+  {name: 'Glow Trench', tint: 'rgba(20,20,70,.42)', far: '#4A4A9A'}
+];
+const SWIMSAY = ['In other games, I am the enemy in this part.', 'A water level. Everyone hates these. I LIVE here.', 'Tap, paddle, sink. A classic.', 'No pipes. No plumbers. Just me.'];
+const BONK = ['Bonk.', 'Rude.', 'Excuse you.', 'I saw that coming. Mostly.', 'That was my good side.'];
+const swTop = () => hudBot + 16 * u, swBot = () => H - 46 * u;
+const hazY = h => h.type === 'jelly' ? h.y + (reduced ? 0 : Math.sin(time * 1.6 + h.ph) * 0.1) : h.y;
+function startSwim() {
+  const L = S.level, b = BIOMES[(L - 1) % BIOMES.length];
+  targets = []; power = null; tent.on = false; boss = null; inkT = 0; ride = 0; bubble = null;
+  sw = {x: 0, len: (1500 + Math.min(8, L) * 170) * u, speed: (110 + Math.min(10, L) * 10) * u, yp: (swBot() - swTop()) / 2, vy: 0, items: [], haz: [],
+    got: {}, n: 0, coins: 0, bonks: 0, inv: 0, next: W * 0.9, idle: 0, t: 0, taps: 0, biome: b, say: {text: SWIMSAY[S.st.swims % SWIMSAY.length], t: 3.6}};
+  phase = 'swim';
+  announce('LOOT SWIM: ' + b.name + '. Tap to paddle up!', 4);
+  tone([262, 330, 392, 523], 0.5, 0.1, 'triangle');
+  hud();
+}
+function swimTap() {
+  if (!sw) return;
+  sw.vy = -215 * u; sw.idle = 0; sw.taps++;
+  tone([300, 430], 0.08, 0.05);
+}
+function chunk(wx) {
+  const L = S.level, base = rand(0.2, 0.8), r = Math.random(), sp = 48 * u, P = () => pick(SWK);
+  const put = (dx, y, kind, k) => sw.items.push({x: wx + dx, y: clamp(y, 0.06, 0.95), kind, k});
+  if (r < 0.3) { const k = P(); for (let i = 0; i < 5; i++) put(i * sp, base - Math.sin(i / 4 * Math.PI) * 0.16, 'part', k); }
+  else if (r < 0.55) for (let i = 0; i < 4; i++) put(i * sp, base, i % 2 ? 'coin' : 'part', P());
+  else if (r < 0.75) { const k = P(); for (let i = 0; i < 6; i++) put(i * sp, base + (i % 2 ? 0.13 : -0.13), i === 5 ? 'coin' : 'part', k); }
+  else if (r < 0.93) { put(sp, 0.95, 'chest'); put(0, 0.72, 'coin'); put(sp * 2, 0.72, 'coin'); }
+  else put(sp, base, 'part', 'quack');
+  if (wx > W * 1.3 && Math.random() < Math.min(0.92, 0.36 + L * 0.08)) {
+    const type = pick(L >= 4 ? ['jelly', 'grump', 'eel'] : L >= 2 ? ['jelly', 'grump'] : ['jelly']);
+    sw.haz.push({x: wx + rand(40, 160) * u, y: type === 'eel' ? 0.93 : base < 0.5 ? rand(0.62, 0.88) : rand(0.12, 0.38), type, ph: Math.random() * 6});
+    if (L >= 6 && Math.random() < 0.4) sw.haz.push({x: wx + rand(190, 250) * u, y: base < 0.5 ? rand(0.6, 0.85) : rand(0.15, 0.4), type: 'jelly', ph: Math.random() * 6});
+  }
+}
+function swimGet(it, sx, sy) {
+  it.got = true;
+  if (it.kind === 'coin') { S.score += 2; sw.coins++; tone([880, 1320], 0.1, 0.06); pops.push({x: sx, y: sy, text: '+2', life: 0.9}); hud(); return; }
+  const add = (k, n) => { S.parts[k] += n; sw.got[k] = (sw.got[k] || 0) + n; sw.n += n; };
+  if (it.kind === 'chest') { const k = pick(SWK); add(k, 4); chime(2); buzz(25); pops.push({x: sx, y: sy - 30 * u, text: 'Chest! +4 ' + PARTS[k].toLowerCase(), life: 1.8}); }
+  else { add(it.k, 1); tone([520 + (sw.n % 8) * 45], 0.09, 0.08); buzz(8); pops.push({x: sx, y: sy - 20 * u, text: '+1 ' + PARTS[it.k].toLowerCase(), life: 1}); }
+  S.station = true; save(); hud();
+}
+function bonk(sy) {
+  sw.bonks++; sw.inv = 1.5; sw.vy = (swTop() + sw.yp > sy ? 1 : -1) * 160 * u;
+  let lost = 0;
+  const ks = Object.keys(sw.got);
+  while (lost < 2 && ks.length) {
+    const k = pick(ks);
+    if (sw.got[k] > 0 && S.parts[k] > 0) { sw.got[k]--; S.parts[k]--; sw.n--; lost++; } else ks.splice(ks.indexOf(k), 1);
+  }
+  pops.push({x: W * 0.3, y: swTop() + sw.yp - 40 * u, text: lost ? 'Bonk! Dropped ' + lost : 'Bonk!', life: 1.4});
+  sw.say = {text: pick(BONK), t: 1.6};
+  tone([200, 110], 0.16, 0.13, 'triangle'); buzz(35); hud();
+}
+function endSwim() {
+  const n = sw.n, dry = sw.bonks === 0;
+  S.st.swims++; S.st.haul = Math.max(S.st.haul, n);
+  let bonus = '';
+  if (dry) { S.st.perfect++; const k = pick(SWK); S.parts[k] += 3; bonus = ' No bonks! Bonus: 3 ' + PARTS[k].toLowerCase() + '.'; }
+  const text = 'Swim haul: ' + n + ' materials, ' + sw.coins + ' doubloons.' + bonus + ' Uh oh. Guards.';
+  sw = null; phase = 'chain'; chainT = 0; kx = cx; kvx = 0;
+  save();
+  announce(text, 5.5); chime(dry ? 4 : 3);
+  hud();
+}
+function updateSwim(dt) {
+  time += dt;
+  const slow = S.slow ? 0.6 : 1, y0 = swTop(), Hb = swBot() - y0, rk = 24 * u, KX = W * 0.3;
+  sw.t += dt; sw.x += sw.speed * slow * dt; sw.idle += dt; sw.inv = Math.max(0, sw.inv - dt);
+  sw.vy = Math.min(sw.vy + 300 * u * slow * dt, 105 * u * slow);
+  /* float assist: if nobody taps for a bit, drift to the middle instead of sinking */
+  if (sw.idle > 2.2) sw.vy += ((Hb * 0.5 - sw.yp) * 1.4 - sw.vy) * Math.min(1, dt * 3);
+  sw.yp = clamp(sw.yp + sw.vy * dt, rk, Hb - rk);
+  if (sw.yp <= rk || sw.yp >= Hb - rk) sw.vy = 0;
+  while (sw.next < sw.x + W * 1.2 && sw.next < sw.len - W * 0.2) { chunk(sw.next); sw.next += rand(250, 360) * u; }
+  const ky = y0 + sw.yp;
+  for (const it of sw.items) {
+    if (it.got) continue;
+    const sx = it.x - sw.x, sy = y0 + it.y * Hb;
+    if (Math.hypot(sx - KX, sy - ky) < 46 * u) swimGet(it, sx, sy);
+  }
+  for (const h of sw.haz) if (!h.warned && h.x - sw.x - KX < 170 * u && Math.abs(y0 + hazY(h) * Hb - ky) < 110 * u) { h.warned = true; buzz([10, 40, 10]); }
+  if (sw.inv <= 0) for (const h of sw.haz) {
+    const sy = y0 + hazY(h) * Hb;
+    if (Math.hypot(h.x - sw.x - KX, sy - ky) < 36 * u) { bonk(sy); break; }
+  }
+  sw.items = sw.items.filter(it => !it.got && it.x - sw.x > -80 * u);
+  sw.haz = sw.haz.filter(h => h.x - sw.x > -100 * u);
+  if (sw.say && (sw.say.t -= dt) <= 0) sw.say = null;
+  tickRoyal(dt, false);
+  for (const p of pops) { p.y -= 30 * u * dt; p.life -= dt; }
+  pops = pops.filter(p => p.life > 0);
+  if (banner && (banner.t -= dt) <= 0) banner = null;
+  if (sw.x >= sw.len) endSwim();
+}
+function drawPops() {
+  for (const p of pops) {
+    ctx.globalAlpha = Math.min(1, p.life * 2);
+    ctx.font = Math.max(22, 26 * u) + 'px ' + DISPLAY;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const half = ctx.measureText(p.text).width / 2, px = clamp(p.x, half + 8, Math.max(half + 8, W - half - 8));
+    ctx.lineWidth = 5; ctx.strokeStyle = PAPER; ctx.lineJoin = 'round';
+    ctx.strokeText(p.text, px, p.y); ctx.fillStyle = INK; ctx.fillText(p.text, px, p.y);
+    ctx.globalAlpha = 1;
+  }
+}
+function drawHaz(h, sx, sy, y1) {
+  if (sx > W + 80 || sx < -80) return;
+  ink(3 * u);
+  if (h.type === 'jelly') {
+    for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(sx + k * 9 * u, sy); ctx.quadraticCurveTo(sx + k * 9 * u + 6 * u, sy + 14 * u, sx + k * 9 * u, sy + 28 * u); ctx.stroke(); }
+    disc(sx, sy, 20 * u, '#F7C6D0', Math.PI, Math.PI * 2);
+    dot(sx - 7 * u, sy - 8 * u, 2.4 * u); dot(sx + 7 * u, sy - 8 * u, 2.4 * u); line(sx - 5 * u, sy - 3 * u, sx + 5 * u, sy - 3 * u);
+  } else if (h.type === 'grump') {
+    for (let a = 0; a < 8; a++) line(sx + Math.cos(a * 0.785) * 14 * u, sy + Math.sin(a * 0.785) * 14 * u, sx + Math.cos(a * 0.785) * 27 * u, sy + Math.sin(a * 0.785) * 27 * u);
+    disc(sx, sy, 18 * u, '#5B5670');
+    disc(sx - 6 * u, sy - 1 * u, 4.5 * u, '#FFFFFF'); disc(sx + 6 * u, sy - 1 * u, 4.5 * u, '#FFFFFF');
+    dot(sx - 6 * u, sy - 1 * u, 1.8 * u); dot(sx + 6 * u, sy - 1 * u, 1.8 * u);
+    ink(3 * u); line(sx - 12 * u, sy - 10 * u, sx - 2 * u, sy - 6 * u); line(sx + 12 * u, sy - 10 * u, sx + 2 * u, sy - 6 * u);
+  } else {
+    const top = sy + (reduced ? 0 : Math.sin(time * 2 + h.ph) * 8 * u);
+    tube(sx + 18 * u, y1 + 16 * u, sx + 26 * u, (y1 + top) / 2, sx, top, 16 * u, '#6B8F47');
+    ink(3 * u); dot(sx - 2 * u, top - 3 * u, 2.5 * u); line(sx - 9 * u, top + 4 * u, sx + 3 * u, top + 5 * u);
+  }
+}
+function drawSwimmer(x, y) {
+  const r = 22 * u, tilt = clamp(sw.vy / (300 * u), -0.5, 0.5), s = reduced ? 0 : 1;
+  ctx.save();
+  ctx.globalAlpha = sw.inv > 0 ? 0.6 : 1;
+  for (const k of [-1.5, -0.5, 0.5, 1.5]) {
+    const a = time * 5 + k;
+    tube(x - r, y + k * r * 0.35, x - r * 1.9, y + k * r * 0.6 + Math.sin(a) * r * 0.3 * s, x - r * 2.7, y + k * r * 0.45 + Math.cos(a) * r * 0.35 * s - tilt * r, r * 0.3, KR);
+  }
+  ctx.translate(x, y); ctx.rotate(Math.PI / 2 + tilt);
+  ink(3 * u); mantle(0, r, 0); ctx.fillStyle = KR; ctx.fill(); ctx.stroke();
+  if (S.outfit !== 'plain') {
+    ctx.save(); mantle(0, r, 0); ctx.clip(); ctx.fillStyle = OUT[S.outfit].hood; ctx.fillRect(-r * 1.3, -r * 2, r * 2.6, r * 1.75); ctx.restore();
+    ink(3 * u); mantle(0, r, 0); ctx.stroke();
+  }
+  for (const sx of [-1, 1]) { disc(sx * r * 0.42, r * 0.28, r * 0.3, '#FFFFFF'); dot(sx * r * 0.42, r * 0.16, r * 0.13); }
+  ctx.restore();
+}
+function drawSwim() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+  ctx.drawImage(seaImg, 0, 0, W, H);
+  const b = sw.biome, y0 = swTop(), y1 = swBot(), Hb = y1 - y0, X = sw.x, KX = W * 0.3, ky = y0 + sw.yp;
+  ctx.fillStyle = b.tint; ctx.fillRect(0, 0, W, H);
+  /* light rays from the surface */
+  ctx.fillStyle = 'rgba(255,255,255,.07)';
+  for (let i = 0; i < 4; i++) {
+    const rx = mod(i * W * 0.37 - X * 0.08, W * 1.4) - W * 0.2;
+    ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx + 50 * u, 0); ctx.lineTo(rx - 60 * u, H); ctx.lineTo(rx - 150 * u, H); ctx.closePath(); ctx.fill();
+  }
+  /* far layer: pale hills that crawl by slowly, for depth */
+  ctx.fillStyle = b.far; ctx.globalAlpha = 0.45;
+  for (let i = 0; i < 6; i++) {
+    const fx = mod(i * 190 * u - X * 0.3, W + 300 * u) - 150 * u, fh = (70 + (i * 53) % 90) * u;
+    ctx.beginPath(); ctx.moveTo(fx - 70 * u, y1 + 20 * u); ctx.quadraticCurveTo(fx, y1 - fh * 2, fx + 70 * u, y1 + 20 * u); ctx.fill();
+  }
+  /* middle layer: kelp stalks */
+  ctx.strokeStyle = b.far; ctx.lineWidth = 7 * u; ctx.lineCap = 'round'; ctx.globalAlpha = 0.7;
+  for (let i = 0; i < 5; i++) {
+    const mx = mod(i * 230 * u - X * 0.6, W + 200 * u) - 100 * u, mh = (120 + (i * 71) % 110) * u, s = reduced ? 0 : Math.sin(time * 1.2 + i) * 14 * u;
+    ctx.beginPath(); ctx.moveTo(mx, y1 + 16 * u); ctx.quadraticCurveTo(mx + s, y1 - mh * 0.5, mx - s, y1 - mh); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  /* sea floor */
+  ink(3 * u);
+  ctx.beginPath(); ctx.moveTo(-4, H + 4); ctx.lineTo(-4, y1 + 14 * u);
+  for (let x = 0; x <= W + 30; x += 30) ctx.lineTo(x, y1 + 14 * u + Math.sin((x + X) * 0.02) * 7 * u);
+  ctx.lineTo(W + 4, H + 4); ctx.closePath(); ctx.fillStyle = '#EBD9A8'; ctx.fill(); ctx.stroke();
+  /* the way out: back to the cage */
+  const ex = sw.len - X + KX + 50 * u;
+  if (ex < W + 220 * u) {
+    box(ex, y1 - 90 * u, 110 * u, 108 * u, '#9A93B5'); box(ex + 30 * u, y1 - 50 * u, 50 * u, 68 * u, '#352E4A');
+    label(['CAGE. Guards waiting.'], ex + 55 * u, y1 - 98 * u, Math.max(13, 13 * u), PAPER, false);
+  }
+  /* loot */
+  const fs = Math.max(14, 15 * u);
+  for (const it of sw.items) {
+    if (it.got) continue;
+    const sx = it.x - X, sy = y0 + it.y * Hb;
+    if (sx > W + 60 || sx < -60) continue;
+    ink(3 * u);
+    if (it.kind === 'coin') { disc(sx, sy, 10 * u, BUTTER); ctx.beginPath(); ctx.arc(sx, sy, 5 * u, 0, 7); ctx.stroke(); }
+    else if (it.kind === 'chest') { disc(sx, sy - 12 * u, 20 * u, '#8C5A3C', Math.PI, Math.PI * 2); box(sx - 20 * u, sy - 12 * u, 40 * u, 24 * u, '#B07A4A'); box(sx - 5 * u, sy - 8 * u, 10 * u, 10 * u, BUTTER); }
+    else {
+      disc(sx, sy, 16 * u, PCOL[it.k]);
+      ctx.fillStyle = INK; ctx.font = '700 ' + fs + 'px ' + BODY; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(SWL[it.k], sx, sy + 1);
+    }
+  }
+  for (const h of sw.haz) drawHaz(h, h.x - X, y0 + hazY(h) * Hb, y1);
+  drawSwimmer(KX, ky);
+  /* near layer: big dark fronds sweep past in front */
+  ctx.strokeStyle = 'rgba(42,34,56,.26)'; ctx.lineWidth = 22 * u; ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const nx = mod(i * 420 * u - X * 1.7, W + 500 * u) - 250 * u, s = reduced ? 0 : Math.sin(time + i * 2) * 20 * u;
+    ctx.beginPath(); ctx.moveTo(nx, H + 10); ctx.quadraticCurveTo(nx + 40 * u + s, H - 150 * u, nx - 20 * u - s, H - 290 * u); ctx.stroke();
+  }
+  /* how far to go: a track with a marker and the cage at the end */
+  const pw = W - 48 * u, py = H - 16 * u;
+  ink(4 * u); line(24 * u, py, 24 * u + pw, py);
+  ink(3 * u); box(24 * u + pw - 6 * u, py - 12 * u, 12 * u, 24 * u, '#9A93B5'); disc(24 * u + pw * clamp(X / sw.len, 0, 1), py, 8 * u, KR);
+  drawPops();
+  const px = Math.max(16, 17 * u);
+  if (banner) pill(banner.text, y0 + 6 * u, BUTTER, px, cx);
+  else if (sw.taps < 3 && sw.t > 1) pill('Tap to paddle up. Stop tapping to sink. Grab the bubbles.', y0 + 6 * u, PAPER, px, cx);
+  if (sw.say) pill(sw.say.text, Math.max(y0 + 70 * u, ky - 96 * u), '#FFFFFF', px, KX + 60 * u);
+}
+
+/* ---------- builds 4.1 to 4.3: story. All story text lives in STORY, so it is easy to change or remove. ---------- */
+/* Speakers: K = the Kraken (called squid while small), D = Dave, R = the King, F = the Department,
+   B = Bigfoot, N = Nessie, Y = the Yeti, M = Mothman. A scene plays once, the first time its level starts. */
+const CAST = {D: 'DAVE, LEVER GUARD', R: 'THE KING', F: 'THE DEPARTMENT', B: 'BIGFOOT', N: 'NESSIE', Y: 'THE YETI', M: 'MOTHMAN', G: 'ROYAL SEAGULL', C: 'HERALD CRAB'};
+const STORY = {
+  scenes: {
+    1: {title: 'Chapter 1: Release the Squid', lines: [
+      ['R', 'Release the Kraken!'],
+      ['D', 'Sire, it is... quite small. It is a squid.'],
+      ['R', 'Then release the squid! I have guests.'],
+      ['K', 'Nobody asked if I was busy. I was busy. I was alone, but I was busy.']]},
+    2: {title: 'Chapter 2: Paperwork', lines: [
+      ['F', 'Kraken Release Request, form 7B. Reason for release?'],
+      ['D', 'The King says the navy looked at us funny.'],
+      ['F', 'That is a valid reason. STAMP.'],
+      ['K', 'I have a poster of Nessie. Nobody would ever stamp Nessie.']]},
+    3: {title: 'Chapter 3: Dave', lines: [
+      ['D', 'Hey. Sorry about the chains. It is the job.'],
+      ['K', 'You could just ask me, you know.'],
+      ['D', 'Ask you? ...Is that allowed?'],
+      ['F', 'It is not on the form.']]},
+    4: {title: 'Chapter 4: Fan Mail', lines: [
+      ['K', 'Dear Bigfoot. I am your biggest fan. I am also the biggest. Please write back.'],
+      ['D', 'Are you writing fan mail in there?'],
+      ['K', 'No. ...Do you have a stamp?'],
+      ['F', 'We have MANY stamps.']]},
+    5: {title: 'Chapter 5: A Reply', lines: [
+      ['D', 'Mail for you. It smells like a forest.'],
+      ['B', 'Dear Kraken. Nobody believes in me either. Want to be friends? P.S. I cannot swim.'],
+      ['K', 'HE WROTE BACK. Dave. DAVE. He wrote back.'],
+      ['D', 'That is great, buddy. ...I said buddy. Do not tell the King.']]},
+    6: {title: 'Chapter 6: Field Trip', lines: [
+      ['R', 'Release it on the beach! The traffic annoys me.'],
+      ['F', 'A land release is form 7C. STAMP.'],
+      ['B', 'I will meet you there. Look for the blurry guy.'],
+      ['K', 'A friend. In person. Act normal. I have never once acted normal.']]},
+    7: {title: 'Chapter 7: The Bucket', lines: [
+      ['D', 'The guards have a lunchroom. I saved you a seat. Well. A bucket.'],
+      ['K', 'You saved me a bucket?'],
+      ['D', 'It is a nice bucket.'],
+      ['K', 'Nobody ever saved me a bucket.']]},
+    8: {title: "Chapter 8: The King's Birthday", lines: [
+      ['R', 'It is my birthday! Release the Kraken at the navy!'],
+      ['D', 'Sire, that is OUR navy.'],
+      ['R', 'And it is MY birthday.'],
+      ['F', 'Birthdays are a valid reason. STAMP.']]},
+    9: {title: 'Chapter 9: A Visitor', lines: [
+      ['N', 'Bigfoot says you are all right. I brought a casserole. It is mostly lake.'],
+      ['K', 'You are real. You are in my CAGE.'],
+      ['N', 'Everyone needs somewhere to be, dear.'],
+      ['D', 'Should I... leave the gate open a little?']]},
+    10: {title: 'Chapter 10: Form 1A', lines: [
+      ['D', 'I filled out a new form. Form 1A. "Ask the Kraken nicely."'],
+      ['F', 'There is no form 1A.'],
+      ['D', 'There is now. I drew the boxes myself.'],
+      ['F', '...The boxes are very neat. STAMP.']]},
+    11: {title: 'Chapter 11: The King Asks', lines: [
+      ['R', 'Kraken. I am told I must ask. Would you PL... PLEA... I decree that you WANT to.'],
+      ['K', 'Close enough. I was going anyway. My friends are watching.'],
+      ['R', 'I have friends. They are busy. All of them. Forever.'],
+      ['F', 'Noted. STAMP.']]},
+    12: {title: 'Chapter 12: Monster Night', lines: [
+      ['Y', 'I brought snacks. They are frozen. Everything I own is frozen.'],
+      ['M', 'I brought a lamp. Nobody touch the lamp.'],
+      ['B', 'Dave, you are sitting in my blurry spot.'],
+      ['D', 'Sorry, Mr. Foot.'],
+      ['K', 'This is the best night of my life. Nobody release me. I am busy. With FRIENDS.']]},
+    13: {title: 'Chapter 13: The True King of the Seas', lines: [
+      ['R', 'I have ordered a statue. Of me. Smacking a ship. With my own royal arms.'],
+      ['D', 'Sire, you have never smacked a ship.'],
+      ['R', 'The statue has. That is what counts.'],
+      ['K', 'Can my friends come to the unveiling?'],
+      ['R', 'NO. ...How many are there now? I am not jealous. Write down that I am not jealous.'],
+      ['G', 'WRITE DOWN THAT HE IS JEALOUS!']]},
+    14: {title: 'Chapter 14: The Space Ship', give: 3, lines: [
+      ['K', 'I am building a space ship. I do not know why. I think I just like building.'],
+      ['B', 'We brought parts. Nessie brought a casserole dish. It is load-bearing now.'],
+      ['D', 'I brought the bucket. For the trip. You said everyone gets a seat.'],
+      ['C', 'Toot! By order of the King, nobody may leave the sea! ...I was told to say that. Good luck.'],
+      ['G', 'NOBODY MAY EAT THE CHEESE!']]}
+  },
+  /* plays once, when the space ship first launches */
+  finale: {title: 'Finale: Everyone Goes to Space', lines: [
+    ['K', 'Seat check. Bigfoot. Nessie. Yeti. Mothman. Dave. Bucket.'],
+    ['D', 'All here, buddy.'],
+    ['R', 'I am NOT hiding behind the snack box. This is a royal inspection. Of space.'],
+    ['G', 'ROYAL INSPECTION OF CHEESE!'],
+    ['K', '...Fine. He can come. Somebody save him a bucket. Do not tell him it was me.'],
+    ['K', 'I used to be alone and busy. Now I am just busy.']]},
+  /* things the shore crew says during play. Stage 0 = levels 1 to 3, 1 = 4 to 6, 2 = 7 to 10, 3 = 11 and up. */
+  chatter: [
+    ['Dave: Sorry! It is the job!', 'The King: I could do that. I choose not to.', 'The Department: Smack logged. Form 7B.', 'Dave: Nice one. I mean. Bad squid.'],
+    ['Dave: Good smack, buddy!', 'The Department: Please smack inside the lines.', 'The King: Why is Dave cheering? Dave, cheer for ME.', 'Dave: Bigfoot wrote back, huh?'],
+    ['Dave: Your bucket is saved for lunch!', 'The King: Is it having fun? Make it stop having fun.', 'The Department: Form 1A is not a real form. Yet.', 'Dave: Nessie says hi!'],
+    ['Dave: That is my friend down there!', 'The King: I am the true king of the seas. Ask anyone I pay.', 'The Department: STAMP. For fun this time.', 'The King: I did not WANT a bucket anyway.']
+  ]
+};
+let scene = null, chat = null, chatT = 9, chatN = 0;
+function voice(id) {
+  buzz(SIG[id] || 12);
+  return; /* build 4.3: characters speak by buzz only. The tones below are kept in case that changes. */
+  if (id === 'K') tone([180, 250], 0.12, 0.08);
+  else if (id === 'D') tone([330, 300], 0.12, 0.07);
+  else if (id === 'R') tone([150, 130], 0.16, 0.09, 'triangle');
+  else if (id === 'F') noise(0.12, 1200, 0.08);
+  else if (id === 'B') tone([110, 100], 0.18, 0.1, 'triangle');
+  else if (id === 'N') tone([520, 600], 0.14, 0.07);
+  else if (id === 'Y') tone([260, 250], 0.16, 0.07);
+  else tone([700, 760], 0.12, 0.06);
+}
+function showLine() {
+  const ln = scene.sc.lines[scene.i], n = scene.sc.lines.length;
+  $('sc-title').textContent = scene.sc.title;
+  $('sc-who').textContent = (ln[0] === 'K' ? 'THE ' + who().toUpperCase() : CAST[ln[0]]) + '  (' + (scene.i + 1) + ' of ' + n + ')';
+  $('sc-line').textContent = ln[1];
+  $('sc-next').textContent = scene.i === n - 1 ? 'Done' : 'Next';
+  voice(ln[0]);
+}
+function playScene(sc, done, pause) {
+  scene = {sc, i: 0, done, pause: !!pause};
+  if (pause) paused = true;
+  $('scene').hidden = false;
+  showLine();
+  try { $('sc-next').focus({preventScroll: true}); } catch (e) {}
+}
+function endScene() {
+  if (!scene) return;
+  const s = scene;
+  scene = null; $('scene').hidden = true;
+  if (s.pause) paused = false;
+  s.done();
+  try { cv.focus({preventScroll: true}); } catch (e) {}
+}
+function nextLine() {
+  if (!scene) return;
+  initAudio();
+  if (++scene.i >= scene.sc.lines.length) endScene(); else showLine();
+}
+function setStory(on) {
+  S.story = on;
+  if (!on) { chat = null; if (scene) endScene(); }
+  save(); hud();
+}
+function storyPanel() {
+  const keys = Object.keys(STORY.scenes).map(Number).sort((a, b) => a - b);
+  $('c-parts').textContent = 'The story so far. A new chapter plays the first time you reach its level. Tap one to hear it again.';
+  $('c-list').textContent = '';
+  const t = roomBtn(S.story ? 'Story is ON. Tap to turn scenes and shore chatter off.' : 'Story is OFF. Tap to turn it back on.', true, () => { setStory(!S.story); craftPanel(); });
+  t.setAttribute('aria-pressed', String(S.story));
+  for (const L of keys) {
+    const sc = STORY.scenes[L], open = S.level >= L;
+    roomBtn(open ? sc.title + '. Tap to replay.' : 'Chapter ' + L + ': not yet. Reach level ' + L + '.', open, () => { closeCraft(); playScene(sc, () => {}, true); });
+  }
+}
+/* Dave stands by the lever in a diving bowl. The shore crew's chatter shows above him. */
+function drawCast() {
+  ctx.save(); ctx.translate(homeX(), H); ctx.scale(u * 0.8, u * 0.8);
+  ink(3);
+  line(181, -6, 181, 4); line(193, -6, 193, 4);
+  box(176, -36, 22, 30, '#3F7CAC');
+  disc(187, -48, 11, '#FFF4E0'); dot(183, -49, 1.8); dot(191, -49, 1.8);
+  ctx.beginPath(); ctx.arc(187, -46, 5, 0.2, Math.PI - 0.2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(187, -48, 17, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function drawChat() {
+  const fs = Math.max(14, 14 * u);
+  ctx.font = '700 ' + fs + 'px ' + BODY;
+  label(wrap(chat.text, Math.min(W - 40, 240 * u)), homeX() + 150 * u, H - 62 * u, fs, '#FFFFFF', false);
+}
+function tickStory(dt, active) {
+  if (S.story && active && !tutorial() && (chatT -= dt) <= 0) {
+    const st = S.level <= 3 ? 0 : S.level <= 6 ? 1 : S.level <= 10 ? 2 : 3, set = STORY.chatter[st];
+    chat = {text: set[chatN++ % set.length], t: 3.8}; chatT = rand(15, 24);
+  }
+  if (chat && (chat.t -= dt) <= 0) chat = null;
+}
+
+/* ---------- build 4.2: the petty King, his contest (crack the safe by feel), and heavier haptics ---------- */
+/* Every speaker has a buzz you can feel: a signature pattern in milliseconds (buzz, pause, buzz...). */
+const SIG = {K: [10, 20, 10, 20, 10], D: [15, 60, 15], R: [60, 40, 20, 40, 20], F: [45], B: [90], N: [8, 30, 12, 30, 18], Y: [6, 12, 6, 12, 6, 12, 6], M: [5, 10, 5, 10, 5, 10, 5, 10, 5], G: [5, 5, 5, 5, 5, 5, 30], C: [20, 20, 20, 20, 60]};
+const isKingBoss = () => S.story && S.level % 5 === 0 && !isShipLevel() && !isLandLevel();
+const KINGSAY = {ouch: ['Unfair!', 'I was not ready!', 'That one did not count!', 'I am telling the Department!', 'My swan! It is a rental!', 'I LET you do that!']};
+const CREDIT = ['The King says HE did all that smacking.', 'Official record: smacked by the King. Personally.', 'The King would like it known he was "helping".', "By royal order, that was the King's boss fight."];
+const NOTICES = ['You, holding the phone. Stop helping it.', 'I can see you tapping. It is rude.', 'The score up there is mine. I counted it first.',
+  'Rate the King five stars. There is no button. Do it anyway.', 'I am the true king of the seas. That thing is a big wet nobody.',
+  'Turning Story off will not make me go away. (It will. Please do not.)', 'This level was my idea.', 'Dave is not allowed to have favorites.',
+  'I have my own cage now. It is bigger. I am not in it. That would be silly.', 'I bought eight pool noodles. I have tentacles too. See?',
+  'That sticker on your score is mine. Do not peel it.', 'I have read your save file. Unimpressive.', 'My trophies are in the Cage. Go and admire them.',
+  'The seagull does not speak for me. The crab does not speak for me. I speak for me.', 'If you can read this, bow.', 'I was a tutorial once. In my own game. It was better.'];
+const GULL = ['TRUE KING OF THE CHEESE!', 'STOP HELPING THE FISH!', 'FIVE STARS FOR ME, THE BIRD!', 'I CAN SEE YOU SNACKING!', 'MINE! MINE! THE SCORE IS MINE!', 'DAVE HAS A FAVORITE! IT IS ME!', 'BOW TO THE BIRD!'];
+const CRAB = ['Toot! Hear ye!', 'Toot toot! Wrong scroll. One moment.', 'TOOT. That is all I know.', 'Hear ye! The seagull is a liar!', 'Toot. I do not get paid for this.'];
+const DECREES = [
+  {id: 'tuesday', text: () => new Date().getDay() === 2 ? 'Smacking is banned on Tuesdays. It IS Tuesday. I will allow it. Once.' : 'Smacking is banned on Tuesdays. It is not Tuesday. I checked. Carry on.'},
+  {id: 'rename', text: () => 'Points are now called King Points. They were always mine.'},
+  {id: 'faster', text: () => 'All boats will go faster. To make it look bad.'},
+  {id: 'crown', text: () => 'Everything that floats must wear my crown.'},
+  {id: 'tax', text: () => 'Smack tax. Every 10th smack, one point is mine.'},
+  {id: 'cheer', text: () => 'When it smacks something, you will all cheer for ME.'},
+  {id: 'menu', text: () => 'The Menu is now the Royal Menu. Same menu. Better name.'},
+  {id: 'sign', text: () => 'Every sign must now end with: Long live the King.'}
+];
+let decree = null, royalT = 0, noticeT = 30, noticeN = 0, sideN = 0;
+function showRoyal(head, text, secs) {
+  const el = $('royal');
+  /* the sidekicks: the herald crab announces decrees, the seagull repeats notices badly */
+  el.textContent = head === 'ROYAL DECREE' ? 'HERALD CRAB: ' + CRAB[sideN % CRAB.length] + '\n' + head + ': ' + text : head + ': ' + text + '\nSEAGULL: ' + GULL[sideN % GULL.length];
+  sideN++; el.hidden = false; royalT = secs;
+  buzz(head === 'ROYAL DECREE' ? SIG.C : SIG.R); tone([196, 262, 330], 0.3, 0.07, 'triangle');
+}
+function tickRoyal(dt, active) {
+  if (royalT > 0 && (royalT -= dt) <= 0) $('royal').hidden = true;
+  if (!S.story) { if (!$('royal').hidden) $('royal').hidden = true; return; }
+  if (active && S.level >= 2 && royalT <= 0 && (noticeT -= dt) <= 0) { showRoyal('ROYAL NOTICE', NOTICES[noticeN++ % NOTICES.length], 6); noticeT = rand(34, 52); }
+}
+function setDecree() {
+  const d = S.story && S.level >= 3 ? DECREES[(S.level - 3) % DECREES.length] : null;
+  decree = d ? d.id : null;
+  if (d) { showRoyal('ROYAL DECREE', d.text(), 7.5); noticeT = Math.max(noticeT, 20); }
+  hud();
+}
+const pointsLabel = () => !S.story ? 'points' : decree === 'rename' ? 'King Points' : phase === 'chain' ? 'points (his, he says)' : 'points';
+function kingHit(t) {
+  if (decree === 'tax' && hits % 10 === 0 && S.score > 0) { S.score--; pops.push({x: t.x, y: wave(t.x) - 120 * u, text: 'Royal tax: -1', life: 1.6}); }
+  if (decree === 'cheer' && hits % 4 === 0) pops.push({x: t.x, y: wave(t.x) - 120 * u, text: 'Hooray for the King!', life: 1.6});
+}
+function drawCrowns() {
+  ink(2.5 * u);
+  for (const t of targets) {
+    if (t.fly || t.hero || t.type === 'boss') continue;
+    const x = t.x, y = wave(t.x) + t.yo - 96 * u, s = 7 * u;
+    poly([x - 2 * s, y, x - 2 * s, y - 2 * s, x - s, y - s, x, y - 2.3 * s, x + s, y - s, x + 2 * s, y - 2 * s, x + 2 * s, y], '#F2C14E');
+  }
+}
+/* the King as a boss: a rented swan boat and pool-noodle tentacles, because he copies the Kraken */
+function drawKing(t) {
+  const wob = reduced ? 0 : Math.sin(time * 5) * 6;
+  poly([-70, -40, -108, -62, -84, -20], '#FFFFFF');
+  oval(0, -26, 84, 38, '#FFFFFF');
+  ctx.beginPath(); ctx.moveTo(62, -40); ctx.quadraticCurveTo(98, -90, 70, -120);
+  ink(20); ctx.stroke(); ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 14; ctx.stroke(); ink(3);
+  oval(78, -124, 16, 11, '#FFFFFF'); poly([90, -128, 110, -122, 90, -118], '#F08A24'); dot(80, -127, 2.5);
+  for (const n of [[-36, -1], [-20, 1], [14, -1], [30, 1]]) {
+    ctx.beginPath(); ctx.moveTo(n[0], -52); ctx.quadraticCurveTo(n[0] + n[1] * 18, -82 + wob * n[1], n[0] + n[1] * 8, -108);
+    ink(12); ctx.stroke(); ctx.strokeStyle = KR; ctx.lineWidth = 6; ctx.stroke(); ink(3);
+  }
+  box(-18, -74, 30, 32, '#B24C8F');
+  disc(-3, -86, 12, '#FFF4E0'); dot(-7, -88, 2); dot(2, -88, 2); line(-8, -81, 1, -82);
+  poly([-15, -96, -15, -110, -9, -102, -3, -112, 3, -102, 9, -110, 9, -96], '#F2C14E');
+}
+
+MEDALS.push(
+  {id: 'safe', name: 'Safe Hands', how: "Win one of the King's Contests.", ok: () => S.st.contests >= 1, give: {goo: 3, metal: 3}},
+  {id: 'five', name: 'Champion of Petty Things', how: "Win 5 of the King's Contests.", p: () => S.st.contests + ' of 5', ok: () => S.st.contests >= 5, give: {quack: 2, goo: 4}},
+  {id: 'space', name: 'Everyone Goes to Space', how: 'Launch the space ship with your friends.', ok: () => S.finale === true, gift: 2},
+  {id: 'feel', name: 'By Feel Alone', how: "Win a King's Contest with the clue hidden.", ok: () => S.st.blind >= 1, gift: 1},
+  {id: 'swan', name: 'Swan Song', how: 'Beat the King in his rented swan.', ok: () => S.st.kings >= 1, give: {quack: 2, cloth: 3}}
+);
+
+/* ---------- build 4.3: five contests you play by feel, the King's trophy shelf, buzz dial, tougher tuning ---------- */
+/* Tuning in one place. To make the game easier again, put these back to: zoneShrink 0, speedStep 0.07, speedCap 10. */
+const TUNE = {zoneShrink: 0.03, zoneLevels: 8, speedStep: 0.085, speedCap: 12};
+const tuneZone = () => 1 - TUNE.zoneShrink * clamp(S.level - 3, 0, TUNE.zoneLevels);
+const tuneSpeed = () => 1 + TUNE.speedStep * Math.min(TUNE.speedCap, S.level - 1);
+const BUZZNAME = ['OFF', 'LIGHT', 'FULL'];
+
+const CONTESTS = ['safe', 'knock', 'stamp', 'seek', 'nibble'];
+const CNAME = {safe: 'Crack the safe', knock: "Dave's secret knock", stamp: 'Department stamps', seek: 'Bigfoot hide and seek', nibble: "Nessie's nibble"};
+const KTROPHY = ['Golden Me (small)', 'Best King, Voted by the King', "World's Okayest Swan Driver", 'Participation Trophy (Solid Gold)', 'Trophy for Having the Most Trophies', 'Golden Me (large)'];
+const SAFES = [
+  {intro: 'I took your Nessie poster. It is in my safe. A TRUE king of the seas could open it by feel.', win: 'Lucky. The poster is ugly anyway. I am keeping the frame.', lose: 'HA. I win. I am the true king of the seas. Have your silly poster.'},
+  {intro: "Dave's bucket is mine now. Everything is. Crack my safe or eat off the floor.", win: 'That safe was already broken. Everyone knows that.', lose: 'Slow. Very slow. I opened it faster in my head.'},
+  {intro: 'I locked up the casserole. I do not even like it. That is not the point.', win: 'I was going to open it anyway. As a gift. To me.', lose: 'Another win for the true king of the seas. Me. Write that down.'},
+  {intro: 'There is no Form 1A. If there were, it would be in this safe. It is not. Do not look.', win: 'You saw nothing. That is a different form.', lose: 'The safe stays mostly shut. A triumph. For me.'}
+];
+const CTEXT = {
+  knock: {intro: 'DAVE: "The guards have a secret knock. Feel it, then knock it back." THE KING: "I invented knocking."', win: 'I was going to teach it that knock. I just forgot it.', lose: 'HA. It cannot even knock. I knock beautifully.'},
+  stamp: {intro: 'THE DEPARTMENT: "Stamp the approved forms only. Approved is two short buzzes. Denied is one long buzz." THE KING: "I approve of me."', win: 'Those were the easy forms. I pre-stamped them. In spirit.', lose: 'Wrong stamps! The paperwork is ruined! I win paperwork!'},
+  seek: {intro: 'BIGFOOT: "Hide and seek. Slide a finger around the woods. More buzzing means warmer." THE KING: "I can hide too. Watch."', win: 'I was hiding as well. Nobody looked. So I won mine.', lose: 'I found him first. In my heart.'},
+  nibble: {intro: 'NESSIE: "Hold still, dear. Little tugs are me teasing. Pull on the BIG tug." THE KING: "Fishing is a sport of kings. I assume."', win: 'That fish swam here from MY side of the sea.', lose: 'Too soon, too late, too squid.'}
+};
+const HECKLE = ['THE KING: "Wrong! Delightful."', 'THE KING: "Colder than my heart. Which is very warm, actually."', 'THE KING: "I would have had it by now."', 'THE KING: "Are you even feeling? FEEL harder."'];
+const HEAT = ['Cold  ○○○○', 'Cool  ●○○○', 'Warm  ●●○○', 'Warmer  ●●●○', 'HOT!  ●●●●'];
+const clock = () => performance.now() / 1000;
+const safePos = () => (Math.sin(clock() * (S.slow ? 0.55 : 0.95)) + 1) / 2;
+const safeTol = () => S.slow ? 0.12 : 0.09;
+function gLater(g, ms, fn) { setTimeout(() => { if (lock.game === g && !g.dead) fn(); }, ms); }
+const slowX = () => S.slow ? 1.5 : 1;
+function gInfo(text) { const d = document.createElement('div'); d.id = 'pz-heat'; d.textContent = text; $('pz-btns').appendChild(d); return d; }
+function heckle(g) { return HECKLE[(g.miss - 1) % HECKLE.length]; }
+/* ticks that get faster and longer as you get closer: the shared "hot and cold" feel */
+function heatTick(g, d, tol) {
+  const now = performance.now(), heat = d < tol ? 4 : d < tol * 2.2 ? 3 : d < tol * 3.7 ? 2 : d < tol * 5.5 ? 1 : 0;
+  if (now - g.last >= (heat === 4 ? 85 : 130 + d * 900)) { g.last = now; buzz(heat === 4 ? 30 : 8 + heat * 4, true); tone([heat === 4 ? 900 : 300 + heat * 110], 0.03, 0.04); }
+  return heat;
+}
+function blindBtn(g, onText) {
+  puzBtn('Hide the clue. Feel only. Bonus prize.', b => {
+    if (g.done) return;
+    g.blind = !g.blind; g.heat = -1;
+    b.textContent = g.blind ? 'Show the clue again.' : 'Hide the clue. Feel only. Bonus prize.';
+    b.setAttribute('aria-pressed', String(g.blind));
+    if (onText) onText();
+  });
+}
+const GAMES = {
+  safe: {
+    start(g) {
+      g.C = SAFES[Math.floor(S.st.safes / CONTESTS.length) % SAFES.length];
+      g.target = rand(0.12, 0.88); g.last = 0; g.heat = -1;
+      puzShow("The King's Contest: crack the safe", 'THE KING: "' + g.C.intro + '"');
+      $('pz-track').hidden = false; $('pz-zone').hidden = true;
+      g.el = gInfo(HEAT[0]);
+      puzBtn('Stop the dial', () => GAMES.safe.stop(g));
+      blindBtn(g);
+    },
+    frame(g) {
+      const p = safePos(), d = Math.abs(p - g.target);
+      $('pz-arrow').style.left = (p * 100).toFixed(1) + '%';
+      const heat = heatTick(g, d, safeTol());
+      if (heat !== g.heat) { g.heat = heat; g.el.textContent = g.blind ? 'Clue hidden. Feel for the fastest ticking.' : HEAT[heat] + (heat === 4 ? ' Stop now!' : ''); }
+    },
+    stop(g) {
+      if (g.done) return;
+      if (Math.abs(safePos() - g.target) < safeTol()) {
+        g.n++; buzz([40, 30, 90], true); tone([200, 120], 0.2, 0.14, 'triangle');
+        if (g.n >= 3) { endContest(g, g.miss <= 2, g.C.win, g.C.lose); return; }
+        g.target = rand(0.12, 0.88); g.heat = -1;
+        msg('CLUNK. Tumbler ' + g.n + ' of 3 is open. Find the next spot.');
+      } else { g.miss++; buzz(12, true); tone([180, 150], 0.1, 0.06); msg(heckle(g) + ' Tumblers open: ' + g.n + ' of 3.'); }
+    }
+  },
+  /* feel a rhythm of short and long pauses, then knock it back */
+  knock: {
+    start(g) {
+      puzShow("The King's Contest: Dave's secret knock", CTEXT.knock.intro);
+      g.el = gInfo('Feel the knock...');
+      puzBtn('Knock', () => GAMES.knock.tap(g));
+      puzBtn('Feel it again', () => { if (!g.done && !g.playing) GAMES.knock.play(g); });
+      g.round = 0; GAMES.knock.make(g); gLater(g, 900, () => GAMES.knock.play(g));
+    },
+    make(g) { const n = g.round ? 4 : 3; g.gaps = Array.from({length: n}, () => 0); g.gaps[1 + Math.floor(Math.random() * (n - 1))] = 1; if (g.round && Math.random() < 0.5) g.gaps[0] = 1; },
+    play(g) {
+      g.listening = false; g.playing = true; g.taps = [];
+      let t = 0, shown = '';
+      const beat = i => gLater(g, t, () => {
+        buzz(35, true); tone([150, 110], 0.06, 0.1, 'triangle');
+        shown += (i ? (g.gaps[i - 1] ? '  —  ' : ' ') : '') + '●'; g.el.textContent = shown;
+      });
+      for (let i = 0; i <= g.gaps.length; i++) { beat(i); if (i < g.gaps.length) t += (g.gaps[i] ? 720 : 300) * slowX(); }
+      gLater(g, t + 500, () => { g.playing = false; g.listening = true; msg('Your turn. Knock it back: ' + (g.gaps.length + 1) + ' knocks. The dash is the long pause.'); });
+    },
+    tap(g) {
+      if (g.done || !g.listening) return;
+      g.taps.push(performance.now()); buzz(20, true); tone([150, 110], 0.06, 0.08, 'triangle');
+      if (g.taps.length <= g.gaps.length) return;
+      g.listening = false;
+      const thr = 500 * slowX(), ok = g.gaps.every((v, i) => ((g.taps[i + 1] - g.taps[i]) > thr ? 1 : 0) === v);
+      if (ok) {
+        g.n++; buzz([40, 30, 90], true);
+        if (g.n >= 2) { endContest(g, g.miss <= 2, CTEXT.knock.win, CTEXT.knock.lose); return; }
+        msg('DAVE: "That is the knock! One more, a bit longer."'); g.round = 1; GAMES.knock.make(g);
+      } else {
+        g.miss++;
+        if (g.miss >= 5) { endContest(g, false, CTEXT.knock.win, CTEXT.knock.lose); return; }
+        msg(heckle(g) + ' Feel it again.');
+      }
+      gLater(g, 1100, () => GAMES.knock.play(g));
+    }
+  },
+  /* forms slide by. Two short buzzes means approved: stamp it. One long buzz means denied: leave it. */
+  stamp: {
+    start(g) {
+      puzShow("The King's Contest: Department stamps", CTEXT.stamp.intro);
+      g.el = gInfo('Get ready...');
+      puzBtn('STAMP', () => GAMES.stamp.tap(g));
+      blindBtn(g, () => GAMES.stamp.show(g));
+      g.i = 0; g.total = 8;
+      do { g.seq = Array.from({length: g.total}, () => Math.random() < 0.55); } while (g.seq.filter(Boolean).length < 3 || g.seq.filter(v => !v).length < 2);
+      gLater(g, 1200, () => GAMES.stamp.next(g));
+    },
+    show(g) {
+      if (!g.cur) return;
+      g.el.textContent = 'Form ' + g.i + ' of ' + g.total + ': ' + (g.blind ? '???' : g.cur.ok ? '✔ APPROVED (two short)' : '✖ DENIED (one long)');
+    },
+    next(g) {
+      if (g.cur && g.cur.ok && !g.cur.hit) { g.miss++; msg('THE DEPARTMENT: "You missed an approved form. Tut."'); }
+      if (g.i >= g.total) { endContest(g, g.miss <= 2, CTEXT.stamp.win, CTEXT.stamp.lose); return; }
+      g.cur = {ok: g.seq[g.i], hit: false}; g.i++;
+      GAMES.stamp.show(g);
+      buzz(g.cur.ok ? [25, 60, 25] : [120], true); tone(g.cur.ok ? [520, 520] : [200, 190], g.cur.ok ? 0.08 : 0.2, 0.06);
+      gLater(g, 1800 * slowX(), () => GAMES.stamp.next(g));
+    },
+    tap(g) {
+      if (g.done || !g.cur || g.cur.hit) return;
+      g.cur.hit = true; noise(0.14, 1100, 0.08);
+      if (g.cur.ok) { g.n++; buzz(45, true); msg('STAMP. Correct. ' + g.n + ' stamped.'); }
+      else { g.miss++; buzz(12, true); msg('THE KING: "It stamped a DENIED form! Scandal!"'); }
+    }
+  },
+  /* slide a finger around the woods. Ticking gets faster near Bigfoot. Hold on him to find him. */
+  seek: {
+    start(g) {
+      puzShow("The King's Contest: Bigfoot hide and seek", CTEXT.seek.intro);
+      const pad = document.createElement('div');
+      pad.id = 'pz-pad'; pad.textContent = 'The blurry woods. Slide or tap a finger around in here.';
+      const at = e => { const r = pad.getBoundingClientRect(); g.pos = {x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1)}; };
+      pad.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); at(e); });
+      pad.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') at(e); });
+      $('pz-btns').appendChild(pad); g.pad = pad;
+      g.el = gInfo(HEAT[0]);
+      g.last = 0; g.heat = -1; g.hot = 0; g.t0 = clock(); g.prev = clock();
+      GAMES.seek.hide(g);
+    },
+    hide(g) { g.spot = {x: rand(0.12, 0.88), y: rand(0.15, 0.85)}; g.hot = 0; },
+    frame(g) {
+      const now = clock(), dt = Math.min(0.1, now - g.prev); g.prev = now;
+      if (!g.pos) return;
+      const d = Math.hypot(g.pos.x - g.spot.x, g.pos.y - g.spot.y), tol = S.slow ? 0.17 : 0.13, heat = heatTick(g, d, tol);
+      if (heat !== g.heat) { g.heat = heat; g.el.textContent = HEAT[heat] + (heat === 4 ? ' Hold it there!' : ''); }
+      g.hot = heat === 4 ? g.hot + dt : 0;
+      if (g.hot > 0.7) {
+        g.n++; buzz([40, 30, 90], true); tone([110, 100], 0.2, 0.12, 'triangle');
+        if (g.n >= 2) { endContest(g, clock() - g.t0 < (S.slow ? 75 : 45), CTEXT.seek.win, CTEXT.seek.lose); return; }
+        msg('BIGFOOT: "You found the blurry guy. Again! I am hiding somewhere new."'); g.pos = null; g.heat = -1; g.el.textContent = HEAT[0];
+        GAMES.seek.hide(g);
+      }
+    }
+  },
+  /* hold still. Small buzzes are teases. Pull on the one big tug. */
+  nibble: {
+    start(g) {
+      puzShow("The King's Contest: Nessie's nibble", CTEXT.nibble.intro);
+      g.el = gInfo('Hold still...');
+      puzBtn('PULL!', () => GAMES.nibble.pull(g));
+      g.state = 'wait'; g.seq = 0;
+      GAMES.nibble.cast(g);
+    },
+    cast(g) {
+      const id = ++g.seq, fakes = 1 + Math.floor(Math.random() * 3);
+      let t = 0;
+      g.state = 'wait'; g.el.textContent = 'Hold still...';
+      for (let i = 0; i < fakes; i++) {
+        t += rand(900, 2000) * slowX();
+        gLater(g, t, () => { if (g.seq !== id || g.done) return; g.el.textContent = 'a little tug...'; buzz(12, true); tone([420], 0.04, 0.03); });
+      }
+      t += rand(1100, 2300) * slowX();
+      gLater(g, t, () => {
+        if (g.seq !== id || g.done) return;
+        g.state = 'bite'; g.el.textContent = 'BIG TUG! Pull!'; buzz([150], true); tone([160, 90], 0.25, 0.14, 'triangle');
+        gLater(g, 1300 * slowX(), () => {
+          if (g.seq !== id || g.done || g.state !== 'bite') return;
+          g.miss++; msg('NESSIE: "Too slow, dear. I got away."');
+          if (g.miss >= 5) endContest(g, false, CTEXT.nibble.win, CTEXT.nibble.lose); else GAMES.nibble.cast(g);
+        });
+      });
+    },
+    pull(g) {
+      if (g.done) return;
+      if (g.state === 'bite') {
+        g.n++; g.state = 'wait'; buzz([40, 30, 90], true);
+        if (g.n >= 3) { endContest(g, g.miss <= 2, CTEXT.nibble.win, CTEXT.nibble.lose); return; }
+        msg('NESSIE: "Good pull, dear. ' + g.n + ' of 3."'); GAMES.nibble.cast(g);
+      } else {
+        g.miss++; buzz(12, true); tone([180, 150], 0.1, 0.06);
+        if (g.miss >= 5) { endContest(g, false, CTEXT.nibble.win, CTEXT.nibble.lose); return; }
+        msg('Too soon. That was a tease. ' + heckle(g));
+      }
+    }
+  }
+};
+function startContest(token, kind, practice) {
+  kind = kind || CONTESTS[S.st.safes % CONTESTS.length];
+  const g = {kind, token, practice: !!practice, miss: 0, n: 0, done: false, dead: false, blind: false};
+  lock.game = g;
+  if (practice) paused = true; else lock.type = 'contest';
+  GAMES[kind].start(g);
+  if (practice) puzBtn('Leave practice', () => quitContest(g));
+  buzz(SIG.R, true);
+  try { $('pz-btns').querySelector('button').focus({preventScroll: true}); } catch (e) {}
+}
+function quitContest(g) {
+  g.dead = true; lock.game = null;
+  $('puz').hidden = true; $('pz-zone').hidden = false; $('pz-track').hidden = true;
+  if (g.practice) paused = false;
+  hud();
+}
+function gameFrame() {
+  const g = lock.game;
+  if (!g || g.done || g.dead || scene || (!g.practice && paused)) return;
+  if (GAMES[g.kind].frame) GAMES[g.kind].frame(g);
+}
+function endContest(g, won, winLine, loseLine) {
+  g.done = true;
+  for (const b of $('pz-btns').querySelectorAll('button')) b.disabled = true;
+  let prize = '';
+  if (!g.practice) {
+    S.st.safes++; S.safeAt = S.level;
+    if (won) {
+      S.st.contests++; if (g.blind) S.st.blind++;
+      const k = pick(SWK), n = g.blind ? 5 : 3;
+      S.parts[k] += n; S.station = true; prize = ' Prize: ' + n + ' ' + PARTS[k].toLowerCase() + '.';
+    } else { S.ktro++; S.station = true; }
+  }
+  msg('THE KING: "' + (won ? winLine : loseLine + ' I award myself a trophy.') + '"');
+  chime(won ? 4 : 2); buzz(won ? [30, 40, 30, 40, 120] : SIG.R, true);
+  save();
+  gLater(g, 2200, () => {
+    quitContest(g);
+    if (g.practice) say(won ? 'Practice makes smacking.' : 'Good thing that did not count.', 2.6);
+    else { lock.type = 'none'; announce(won ? 'You won the contest! The King is sulking.' + prize : 'The King says he won and gave himself a trophy. See Cage, then Medals.', 5.5); hud(); }
+  });
+}
+/* shown under the medals: the King's trophies (one per contest he "won") and practice rounds */
+function kingShelf() {
+  const list = $('c-list'), head = t => { const h = document.createElement('h3'); h.textContent = t; list.appendChild(h); };
+  if (!S.story) return;
+  head("THE KING'S TROPHY SHELF (" + S.ktro + ')');
+  if (!S.ktro) roomBtn('Empty. He is furious about it. He gets a trophy each time you lose a contest.', false);
+  for (let i = 0; i < S.ktro; i++) roomBtn("King's trophy " + (i + 1) + ': ' + KTROPHY[i % KTROPHY.length] + '. Awarded by the King, to the King.', false);
+  head('PRACTICE A CONTEST (NO PRIZE, NO TROPHY)');
+  const free = S.level >= 4 && $('puz').hidden && !lock.game;
+  for (const k of CONTESTS) roomBtn(S.level < 4 ? CNAME[k] + '. Opens at level 4.' : free ? 'Practice: ' + CNAME[k] + '.' : CNAME[k] + '. Finish the lock puzzle first.', free, () => { closeCraft(); startContest(0, k, true); });
+}
+function cycleBuzz() {
+  S.buzzLv = (S.buzzLv + 2) % 3; S.buzz = S.buzzLv > 0;
+  buzz([30, 40, 30], true); save(); hud();
+}
+function resetGame(b) {
+  if (b.dataset.sure) { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); return; }
+  b.dataset.sure = '1'; b.textContent = 'Tap again to erase this save for good.';
+  setTimeout(() => { delete b.dataset.sure; b.textContent = 'Start a new game'; }, 5000);
+}
+
 /* ---------- input ---------- */
 cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
 window.addEventListener('keydown', e => {
@@ -1687,9 +2711,14 @@ document.addEventListener('pointerdown', e => { if ($('hud').classList.contains(
 function closePanel() { $('panel').hidden = true; paused = false; refocus('b-outfit'); }
 function wear(o) { S.outfit = o; save(); closePanel(); say(OUT[o].wear, 3); }
 $('o-close').addEventListener('click', closePanel);
+$('b-story').addEventListener('click', () => setStory(!S.story));
+$('b-buzz').addEventListener('click', cycleBuzz);
+$('o-reset').addEventListener('click', e => resetGame(e.currentTarget));
+$('sc-next').addEventListener('click', nextLine);
+$('sc-skip').addEventListener('click', endScene);
 $('b-craft').addEventListener('click', () => { setMenu(false); paused = true; craftPanel(); $('craft').hidden = false; $('r-' + room).focus(); $('craft').querySelector('.card').scrollTop = 0; });
 $('c-close').addEventListener('click', closeCraft);
-for (const id of ['craft', 'tank', 'farm']) $('r-' + id).addEventListener('click', () => { room = id; craftPanel(); });
+for (const id of ['craft', 'tank', 'farm', 'medal', 'story']) $('r-' + id).addEventListener('click', () => { room = id; craftPanel(); });
 window.addEventListener('resize', layout);
 
 /* ---------- boot ---------- */
